@@ -10,6 +10,7 @@ from pathlib import Path
 
 import utilities
 import model_core_new as model_core
+import model_core_ablations as model_core
 from itertools import product
 
 
@@ -145,21 +146,24 @@ def plot_progress_focus_efe_(trial_data,
 
 folder = "Experiments-Results-gridsearch/"
 
+mod = None
 
 test = "t_71_t3_all_"
+if mod is not None:
+    test += mod + "_"
 
 extra_trial_plots = True # plots with the mean of the trial datasets for each configuration
 
 bins = 100 # number of bins for the binned distributions
 l_r = 0.05 # learning rate
 noise_base = 0.1 # noise (on observation, all hand dimensions)
-no_transition_probs = 0.95 # no-transition prior for transition matrix
+no_transition_probs = 0.9 # no-transition prior for transition matrix
 
 b = 1.0 # softmax base parameter (for entropies in determining the focus weights)
 epb = 0.1 # softmax base parameter for determining inferred event (HMM)
 decay_par = 0.1 # decay parameter (for all distributions)
 
-len_reps = 100 # number of trials to run (for each configuration)
+len_reps = 10 # number of trials to run (for each configuration)
 e_tr = 0.0001 # epsilon, for transition matrix (to avoid zero probabilities)
 res = 1 # resource budget
 
@@ -275,23 +279,43 @@ for combo_idx, combo in enumerate(param_combinations):
         os.makedirs(figures_folder)
 
     # Run the model
-    RTs, trial_datasets, entropies_all = model_core.run_trials(
-        l_r=l_r_curr,
-        noise=noise_curr,
-        extra_noise=extra_noise_curr,
-        no_transition_probs=no_transition_probs_curr,
-        num_trials=len_reps_curr,
-        bins=bins_curr,
-        b_entropies=b_curr,
-        b_emprobs= epb_curr,
-        timesteps_reach_shorter=timesteps_reach_shorter_curr,
-        timesteps_reach_longer=timesteps_reach_longer_curr,
-        decay_par=decay_par_curr,
-        timestep_bottle_appearance=timestep_bottle_appearance_curr,
-        timestep_stim=timestep_stim_curr,
-        res=r_curr,
-        e_tr=e_tr_curr
-    )
+    try:
+        RTs, trial_datasets, entropies_all = model_core.run_trials(
+            l_r=l_r_curr,
+            noise=noise_curr,
+            extra_noise=extra_noise_curr,
+            no_transition_probs=no_transition_probs_curr,
+            num_trials=len_reps_curr,
+            bins=bins_curr,
+            b_entropies=b_curr,
+            b_emprobs= epb_curr,
+            timesteps_reach_shorter=timesteps_reach_shorter_curr,
+            timesteps_reach_longer=timesteps_reach_longer_curr,
+            decay_par=decay_par_curr,
+            timestep_bottle_appearance=timestep_bottle_appearance_curr,
+            timestep_stim=timestep_stim_curr,
+            res=r_curr,
+            e_tr=e_tr_curr,
+            mod=mod
+        )
+    except:
+        RTs, trial_datasets, entropies_all = model_core.run_trials(
+            l_r=l_r_curr,
+            noise=noise_curr,
+            extra_noise=extra_noise_curr,
+            no_transition_probs=no_transition_probs_curr,
+            num_trials=len_reps_curr,
+            bins=bins_curr,
+            b_entropies=b_curr,
+            b_emprobs= epb_curr,
+            timesteps_reach_shorter=timesteps_reach_shorter_curr,
+            timesteps_reach_longer=timesteps_reach_longer_curr,
+            decay_par=decay_par_curr,
+            timestep_bottle_appearance=timestep_bottle_appearance_curr,
+            timestep_stim=timestep_stim_curr,
+            res=r_curr,
+            e_tr=e_tr_curr
+        )
 
     # Plot means of trial-datasets with same configuration
     if extra_trial_plots:
