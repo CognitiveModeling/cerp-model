@@ -116,9 +116,9 @@ def plot_trial_progression(trial_data, timestep_bottle_appearance=None, timestep
         plt.axvline(np.where(trial_data[:,10] != 0)[0][0], color='purple', label="Response") # response
     except:
         pass
-    ax.plot(trial_data[:,6], color='grey', linestyle='dashed', label="Response density") # P_S
+    ax.plot(trial_data[:,6], color='grey', linestyle='dashed', label="Response-side density") # P_S
     ax.plot(trial_data[:,7], color='grey', linestyle='dashed') # P_S
-    ax.plot(trial_data[:,8], color='grey', linestyle='dotted', label="Response-side density") # P_R
+    ax.plot(trial_data[:,8], color='grey', linestyle='dotted', label="Response density") # P_R
     ax.plot(trial_data[:,9], color='grey', linestyle='dotted') # P_R
     ax.set_xlabel("Timestep")
     ax.axvline(timesteps_reach, color='grey', alpha=0.5, label="Object contact")
