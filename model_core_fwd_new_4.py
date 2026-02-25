@@ -682,14 +682,6 @@ def run_trials(l_r, noise, no_transition_probs, num_trials=1, bins=10, b_entropi
     else:
         div_upright = div_up_down = None
 
-    # # Todo: Also update dist-goals? For now, just static/once at the start? ...
-    if mod is not None and "notdep" in mod: #and not "dep_div" in mod:
-        for i in range(num_events):
-            dist_goals[i,2] = _binned_peaked_density(0.5 + div, s_priors, bins)
-        # Todo: try instead with initial goals, as a test?
-        for i in range(num_events):
-            init_goals[i,2] = _binned_peaked_density(0.5 + div, s_priors, bins)
-
     # Check if the divergence is variable or constant in each timestep
     variable_div = False
     div_base = div
@@ -806,9 +798,6 @@ def run_trials(l_r, noise, no_transition_probs, num_trials=1, bins=10, b_entropi
         # actual movement data for this trial
         x_all = x_upright if bottle_orient_now == UPRIGHT else x_up_down
         o_all = o_upright if bottle_orient_now == UPRIGHT else o_up_down
-        # a_all = a_upright if bottle_orient_now == UPRIGHT else a_up_down
-        # With divergence instead (TODO: What is isued now? ...)
-        div_all = div_upright if bottle_orient_now == UPRIGHT else div_up_down
 
         current_event = 0 # None
 
@@ -858,21 +847,7 @@ def run_trials(l_r, noise, no_transition_probs, num_trials=1, bins=10, b_entropi
         if idxes_plot and trial_idx in idxes_plot:
              traj_div_dens_all = np.zeros((timesteps, bins))
 
-        # Todo: unify this? ...
         parts = str.split(mod, sep='_') if mod is not None else []
-        # TODO: Get other things here? ...
-        # if parts:
-        #     l_r_f = None
-        #     if "FMbase" in mod and "lrf" in mod:
-        #         part = [part for part in parts if 'lrf' in part][0]
-        #         try:
-        #             l_r_f = float(part.replace('lrf', ''))
-        #         except:
-        #             pass
-        #     if l_r_f is None:
-        #         # Default to using the normal learning rate
-        #         l_r_f = l_r
-
 
         # Prior for the drift estimation density (-> motor uncertainty)
         prior_s_div = None if prs == "noprs" else prs
@@ -981,7 +956,7 @@ def run_trials(l_r, noise, no_transition_probs, num_trials=1, bins=10, b_entropi
             obs_pi = actual_state + np.random.normal(0, noise_obs)
 
             if extra_noise is not None and t < timesteps_reach:
-                # Todo: Just noise on the trajectory for now (again)
+                # Just noise on the trajectory for now (again)
                 if extra_noise[0] is not None:
                     obs_pi[2] += np.random.normal(0, extra_noise[0])
                 if extra_noise[1] is not None:
@@ -991,7 +966,6 @@ def run_trials(l_r, noise, no_transition_probs, num_trials=1, bins=10, b_entropi
             obs_pi = np.clip(obs_pi, 0, 1)
 
             # if bottle appeared - set goal densities
-            # Todo: instead dependent on state/observation?
             if not bottle_present and(actual_state[3] == 0 or actual_state[3] == 1):
                 bottle_present = True
                 # bottle orientation:
@@ -1006,18 +980,6 @@ def run_trials(l_r, noise, no_transition_probs, num_trials=1, bins=10, b_entropi
 
                 dist_goals[1,0] = goal_dens_upright if bottle == UPRIGHT else goal_dens_down
                 goals_later_dims[1,0] = orient_grasp_upright if bottle == UPRIGHT else orient_grasp_down
-
-            # Current observation and noise (TODO: Event inference should probably be after this? ...)
-            obs_updated = obs_pi[0:dim_obs]
-            variance_updated = np.ones(num_dims) * noise_
-            # Turn this into a density (for each dimension)
-            obs_dens_pi = np.zeros((num_dims, bins))
-            for j in range(num_dims):
-                # binned distribution with mean and stdev noise
-                edges = np.linspace(0,1,bins+1)
-                probs = stats.norm.cdf(edges[1:], loc=obs_updated[j], scale=variance_updated[j]) \
-                        - stats.norm.cdf(edges[:-1], loc=obs_updated[j], scale=variance_updated[j])
-                obs_dens_pi[j] = probs / np.sum(probs)
 
 
             # calculate the inferred event at this timestep
@@ -1072,17 +1034,17 @@ def run_trials(l_r, noise, no_transition_probs, num_trials=1, bins=10, b_entropi
                 else:
                     current_event = 4
 
-            # # Current observation and noise (TODO: Event inference should probably be after this? ...)
-            # obs_updated = obs_pi[0:dim_obs]
-            # variance_updated = np.ones(num_dims) * noise_
-            # # Turn this into a density (for each dimension)
-            # obs_dens_pi = np.zeros((num_dims, bins))
-            # for j in range(num_dims):
-            #     # binned distribution with mean and stdev noise
-            #     edges = np.linspace(0,1,bins+1)
-            #     probs = stats.norm.cdf(edges[1:], loc=obs_updated[j], scale=variance_updated[j]) \
-            #             - stats.norm.cdf(edges[:-1], loc=obs_updated[j], scale=variance_updated[j])
-            #     obs_dens_pi[j] = probs / np.sum(probs)
+            # Current observation and noise
+            obs_updated = obs_pi[0:dim_obs]
+            variance_updated = np.ones(num_dims) * noise_
+            # Turn this into a density (for each dimension)
+            obs_dens_pi = np.zeros((num_dims, bins))
+            for j in range(num_dims):
+                # binned distribution with mean and stdev noise
+                edges = np.linspace(0,1,bins+1)
+                probs = stats.norm.cdf(edges[1:], loc=obs_updated[j], scale=variance_updated[j]) \
+                        - stats.norm.cdf(edges[:-1], loc=obs_updated[j], scale=variance_updated[j])
+                obs_dens_pi[j] = probs / np.sum(probs)
 
 
             # Projected next state, based on current observation (what we expect one timestep in the future)
