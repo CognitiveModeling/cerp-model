@@ -1171,7 +1171,7 @@ def run_trials(l_r, noise, no_transition_probs, num_trials=1, bins=10, b_entropi
 
                     elif (dlr is not None and dlr != 0):
                         # use the motor uncertainty, for the current event dynamics
-                        if l == 1:
+                        if l == 1 and k == current_event:
                             u_div_fwd_val = stats.entropy(traj_div_dens)
 
                             # simple test with a threshold (only add to the event entropy if it's above the threshold)

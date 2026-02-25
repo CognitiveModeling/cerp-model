@@ -146,7 +146,7 @@ folder = "Exp-Results-search/"
 
 test = "t_73_8_"
 # current test and decription
-mod = "sbase_sample_each_step"
+mod = "sbase_sampling"
 
 if mod is not None:
     test += mod + "_"
