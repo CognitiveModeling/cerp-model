@@ -765,7 +765,7 @@ def get_filenames(test_base=None, e_tr=None, res=None, decay_par=None, b=None, e
 if __name__ == "__main__":
 
     # parameters, including some default presets
-    l_r = 0.015# 0.01
+    l_r = 0.01# 0.01
     timestep_bottle_appearance =  0
     timestep_stim = 50
 
@@ -786,15 +786,15 @@ if __name__ == "__main__":
 
     sfn = 0.01
 
-    div = [0, 0.1, 'v0.1_2']
+    div = 0#[0, 0.1, 'v0.1_2']
 
-    reps = 50 # 100
+    reps = 1# 50 # 100
 
     dlr = 0.03
-    prs = [0.01, 0.1]
+    prs = 0.01#[0.01, 0.1]
 
     test_base = "t_73_8_"
-    mod = "t11_sbase_sampling"
+    mod = "t11_sbase"
 
     file_path_data = "Exp-Data"
     file_path_figs = "Exp-Results-search"

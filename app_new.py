@@ -239,7 +239,7 @@ def server(input, output, session):
     #path = "Experiments-Data/"
     path = "Exp-Data/"
     test_base = "t_73_8_"
-    mod_start = "t11_t"
+    mod_start = "t11"
     # TODO: Make this a potential input for the app?
 
     @reactive.effect
@@ -417,14 +417,23 @@ def server(input, output, session):
 
     @reactive.effect
     def register_card_plots():
-        # Ensure this runs whenever res_data or extra_plots changes
+        # Ensure this runs whenever res_data, extra_plots or entropies changes
         data = res_data()
         plots = extra_plots()
+        ent = entropies()
 
         # Register card_plots modules for individual trials
         for i in range(8):
             card_plots_server(
                 f"trial_{i+1}",
+                data=data,
+                index=i
+            )
+
+        # Register card_progress_plots modules for trial progression UI (was missing)
+        for i in range(8):
+            card_progress_plots_server(
+                f"trial_progression_{i+1}",
                 data=data,
                 index=i
             )
@@ -468,7 +477,20 @@ def server(input, output, session):
                 further_aggregate=True,
                 trials_to_agg=trials_congruent if i == 0 else trials_incongruent
             )
-        
+
+        # Register entropy plot modules when entropy data is available (was missing)
+        # We depend on ent so this effect re-runs when entropies change and registers the servers then.
+        try:
+            if ent is not None and getattr(ent, 'size', 0) > 0:
+                for i in range(8):
+                    card_entropy_plots_server(
+                        f"ent_plots_{i}",
+                        entropies=ent,
+                        index=i
+                    )
+        except Exception:
+            # If anything goes wrong, don't break the UI registration of other modules
+            pass
 
     # -- Reaction Times (sequence): compute/load automatically when the sequence tab is selected or when parameters change while on that tab --
     @reactive.effect
