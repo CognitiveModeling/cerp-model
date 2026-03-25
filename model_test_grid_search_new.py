@@ -332,13 +332,13 @@ for combo_idx, combo in enumerate(param_combinations):
     np.savez(filename_data, rt_data=RTs, res_data=trial_datasets, entropies=entropies_all)
     # Also a focus plot as before
     if extra_trial_plots:
-        from plotting import plot_inf_event_fours, plot_focus_twos
+        from plotting import plot_focus_twos
         fig = plot_focus_twos(trial_datasets)
         fig.savefig(figures_folder + "plot_focus_twos.png", dpi=300)
         # Inf event plot, if applicable
-        if mod is not None and "inf_event" in mod:
-            fig2 = plot_inf_event_fours(trial_datasets)
-            fig2.savefig(figures_folder + "plot_inf_event_fours.png", dpi=300)
+        # if mod is not None and "inf_event" in mod:
+        #     fig2 = plot_inf_event_fours(trial_datasets)
+        #     fig2.savefig(figures_folder + "plot_inf_event_fours.png", dpi=300)
 
 
     # response times, over trials
