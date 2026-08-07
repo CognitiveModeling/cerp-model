@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import os
 import math
 import utilities
-import model_core_new as model_core
+import model_core
 from matplotlib.backends.backend_pdf import PdfPages
 
 # some constants and indices
@@ -14,12 +14,18 @@ congr_updown_indices = [5, 6]
 incongr_upright_indices = [1, 2]
 incongr_updown_indices = [4, 7]
 
-# trial plotting functions
+
+def _timesteps_transport_default():
+    """Return the model transport duration, falling back to the current default."""
+    return getattr(model_core, "timesteps_transport", 100)
+
+
 def plot_focus(trial_data):
+    """Plot event focus values over one trial."""
     # get relevant parts from the input data
     timesteps_reach = trial_data[0,5]
     # cut here, depending on timesteps_reach, etc.
-    F = trial_data[:(int(timesteps_reach+model_core.timesteps_transport)),19:24] #(?)
+    F = trial_data[:(int(timesteps_reach+_timesteps_transport_default())),19:24] #(?)
 
     fig, ax = plt.subplots()
     ax.plot(F[:,1], label="F[1] (reach)")
@@ -33,10 +39,152 @@ def plot_focus(trial_data):
     ax.axvline(timesteps_reach, color='grey', alpha=0.5)
     return fig
 
+
+def _focus_runs_by_condition(trials_data):
+    """Reshape uncompressed trial data into run x condition x time x feature."""
+    trials_data = np.asarray(trials_data)
+    if trials_data.ndim != 3:
+        raise ValueError(
+            "Expected trials_data with shape (n_trials, n_timesteps, n_features)."
+        )
+    if trials_data.shape[0] < 8 or trials_data.shape[0] % 8 != 0:
+        raise ValueError(
+            "Expected uncompressed data ordered as 8 trial conditions per simulation run. "
+            "Use the *_all.npz res_data output, not the 8-condition averaged file."
+        )
+    return trials_data.reshape(
+        trials_data.shape[0] // 8,
+        8,
+        trials_data.shape[1],
+        trials_data.shape[2],
+    )
+
+
+def _mean_and_band(values, band="sd"):
+    """Return mean and symmetric uncertainty band across simulation runs."""
+    values = np.asarray(values, dtype=float)
+    mean = np.nanmean(values, axis=0)
+    n_runs = values.shape[0]
+    if n_runs < 2:
+        spread = np.zeros_like(mean)
+    else:
+        sd = np.nanstd(values, axis=0, ddof=1)
+        if band == "sd":
+            spread = sd
+        elif band == "sem":
+            spread = sd / np.sqrt(n_runs)
+        elif band in ("ci", "ci95", "95ci"):
+            spread = 1.96 * sd / np.sqrt(n_runs)
+        else:
+            raise ValueError("band must be one of 'sd', 'sem', or 'ci'.")
+    return mean, mean - spread, mean + spread
+
+
+def plot_focus_uncertainty(
+        trials_data,
+        condition_groups=None,
+        focus_indices=(1, 2),
+        focus_labels=None,
+        band="sd",
+        colors=None,
+        font_size=None,
+):
+    """Plot mean focus weights with across-run uncertainty bands.
+
+    `trials_data` should be uncompressed `res_data`, where consecutive blocks
+    of 8 trials are the 8 trial configurations for one simulation run. The
+    default plot shows reach and grasp focus averaged over all trial conditions.
+    """
+    if condition_groups is None:
+        condition_groups = [("All trials", list(range(8)))]
+    if focus_labels is None:
+        default_labels = {
+            0: "F[0] (idle)",
+            1: "F[1] (reach)",
+            2: "F[2] (grasp)",
+            3: "F[3] (transp.)",
+            4: "F[4] (put-d.)",
+        }
+        focus_labels = [default_labels.get(i, f"F[{i}]") for i in focus_indices]
+    if colors is None:
+        colors = {
+            0: "#9ecae1",
+            1: "#1f77b4",
+            2: "#ff7f0e",
+            3: "#2ca02c",
+            4: "#7f0000",
+        }
+
+    old_font_size = None
+    if font_size is not None:
+        old_font_size = plt.rcParams.get('font.size', None)
+        plt.rcParams.update({'font.size': font_size})
+
+    try:
+        runs_by_condition = _focus_runs_by_condition(trials_data)
+        n_groups = len(condition_groups)
+        fig, axs = plt.subplots(1, n_groups, figsize=(6 * n_groups, 4.5), sharey=True)
+        axs = np.atleast_1d(axs)
+
+        for ax, (title, condition_indices) in zip(axs, condition_groups):
+            condition_indices = list(condition_indices)
+            grouped = runs_by_condition[:, condition_indices, :, :]
+            timesteps_reach = int(np.round(np.nanmean(grouped[:, :, 0, 5])))
+            n_timesteps = min(
+                timesteps_reach + _timesteps_transport_default(),
+                grouped.shape[2],
+            )
+            x = np.arange(n_timesteps)
+
+            for focus_idx, label in zip(focus_indices, focus_labels):
+                values = grouped[:, :, :n_timesteps, 19 + focus_idx]
+                per_run = np.nanmean(values, axis=1)
+                mean, low, high = _mean_and_band(per_run, band=band)
+                color = colors.get(focus_idx, None)
+                ax.plot(x, mean, label=label, color=color, linewidth=2)
+                ax.fill_between(x, low, high, color=color, alpha=0.2, linewidth=0)
+
+            ax.axvline(timesteps_reach, color='grey', alpha=0.5)
+            ax.set_xlim(0, n_timesteps - 1)
+            ax.set_ylim(0, 1)
+            if n_groups > 1:
+                ax.set_title(title)
+            ax.set_xlabel("Timestep")
+            ax.set_ylabel("Focus value")
+
+        handles, labels = axs[0].get_legend_handles_labels()
+        fig.legend(
+            handles,
+            labels,
+            #loc="upper center",
+            #bbox_to_anchor=(0.5, 0.95),
+            loc = "right",
+            bbox_to_anchor=(0.95,0.85),
+            ncol=len(focus_indices),
+            #frameon=False,
+        )
+        band_labels = {
+            "sd": "SD",
+            "sem": "SEM",
+            "ci": "95% CI",
+            "ci95": "95% CI",
+            "95ci": "95% CI",
+        }
+        #fig.suptitle(
+        #    f"Mean focus weights across simulation runs ({band_labels[band]} bands)",
+        #    y=0.99,
+        #)
+        fig.tight_layout()#rect=(0, 0, 1, 0.9))
+        return fig
+    finally:
+        if font_size is not None and old_font_size is not None and old_font_size != font_size:
+            plt.rcParams.update({'font.size': old_font_size})
+
 def plot_inf_event(trial_data):
+    """Plot the inferred event sequence for one trial."""
     timesteps_reach = trial_data[0,5]
     fig, ax = plt.subplots()
-    ax.plot(trial_data[:(int(timesteps_reach)+model_core.timesteps_transport),18], label="inferred event", color="black")
+    ax.plot(trial_data[:(int(timesteps_reach)+_timesteps_transport_default()),18], label="inferred event", color="black")
     ax.axhline(0, color="lightblue", linestyle="dotted")
     ax.axhline(1, color="blue", linestyle="dotted")
     ax.axhline(2, color="orange", linestyle="dotted")
@@ -48,12 +196,12 @@ def plot_inf_event(trial_data):
     ax.axvline(timesteps_reach, color='grey', alpha=0.5)
     return fig
 
-# also plot the basic progress of the trial
 def plot_base(trial_data, timestep_bottle_appearance=None, timestep_stim=None, timesteps_reach=None):
+    """Plot the main trial progression."""
     if not timesteps_reach or timesteps_reach is None:
         timesteps_reach = int(trial_data[0,5])
     # possibly cut the data to the relevant timesteps
-    trial_data = trial_data[:(int(timesteps_reach)+model_core.timesteps_transport),:]
+    trial_data = trial_data[:(int(timesteps_reach)+_timesteps_transport_default()),:]
     # other data points
     x = trial_data[:,12] # position/distance
     orient = trial_data[:,11] # orientation
@@ -90,11 +238,80 @@ def plot_base(trial_data, timestep_bottle_appearance=None, timestep_stim=None, t
     #ax.legend()
     return fig
 
-def plot_trial_progression(trial_data, timestep_bottle_appearance=None, timestep_stim=None, timesteps_reach=None):
+
+def plot_movement(trial_data, timestep_bottle_appearance=None, timesteps_reach=None, figsize=(10,6)):
+    """Plot only the movement: position/distance, orientation, bottle appearance and object contact."""
     if not timesteps_reach or timesteps_reach is None:
         timesteps_reach = int(trial_data[0,5])
     # possibly cut the data to the relevant timesteps
-    trial_data = trial_data[:(int(timesteps_reach)+model_core.timesteps_transport),:]
+    trial_data = trial_data[:(int(timesteps_reach)+_timesteps_transport_default()),:]
+
+    x = trial_data[:,12] # position/distance
+    orient = trial_data[:,11] # orientation
+    if timestep_bottle_appearance is None:
+        timestep_bottle_appearance = int(trial_data[0,3])
+
+    fig, ax = plt.subplots(figsize=figsize)
+    ax.plot(x, color="black", label="Position/Distance")
+    ax.plot(orient, color="lightblue", linestyle="solid", label="Orientation")
+    ax.axvline(timestep_bottle_appearance, 0, 1, color='green',
+               linestyle='dashed' if trial_data[timestep_bottle_appearance,0] == utilities.UPRIGHT else 'dotted',
+               label="Bottle Appearance")
+    ax.axvline(timesteps_reach, color='grey', alpha=0.5, label="Object contact")
+    ax.set_xlabel("Timestep")
+    #ax.set_title("Movement: position & orientation")
+    ax.legend()
+    return fig
+
+
+def plot_stim_response(trial_data, timestep_stim=None, timesteps_reach=None, figsize=(10,6)):
+    """Plot stimulation and response (P_Q, P_R)."""
+    if not timesteps_reach or timesteps_reach is None:
+        timesteps_reach = int(trial_data[0,5])
+    # cut to relevant timesteps
+    trial_data = trial_data[:(int(timesteps_reach)+_timesteps_transport_default()),:]
+
+    if timestep_stim is None:
+        timestep_stim = int(trial_data[0,4])
+
+    # determine stim color by finger and side
+    try:
+        if trial_data[timestep_stim,1] == utilities.THUMB:
+            color = 'yellow' if trial_data[timestep_stim,2] == utilities.LEFT else 'orange'
+        else:
+            color = 'red' if trial_data[timestep_stim,2] == utilities.LEFT else 'purple'
+    except Exception:
+        color = 'orange'
+
+    fig, ax = plt.subplots(figsize=figsize)
+    ax.axvline(timestep_stim, color=color, linestyle='dashed', label="Stimulation/Distractor")
+    try:
+        resp_idx = np.where(trial_data[:,10] != 0)[0][0]
+        ax.axvline(resp_idx, color='purple', label="Response")
+    except Exception:
+        resp_idx = None
+
+    # response densities: columns 6,7 (P_Q) and 8,9 (P_R)
+    try:
+        #ax.plot(trial_data[:,6], color='grey', linestyle='dashed', label="Response-side density (P_S)")
+        ax.plot(trial_data[:,6], color='grey', linestyle='dashed', label="Stimulus density (P_Q)")
+        ax.plot(trial_data[:,7], color='grey', linestyle='dashed')
+        ax.plot(trial_data[:,8], color='grey', linestyle='dotted', label="Response density (P_R)")
+        ax.plot(trial_data[:,9], color='grey', linestyle='dotted')
+    except Exception:
+        pass
+
+    ax.set_xlabel("Timestep")
+    #ax.set_title("Stimulation & Response")
+    ax.legend()
+    return fig
+
+def plot_trial_progression(trial_data, timestep_bottle_appearance=None, timestep_stim=None, timesteps_reach=None):
+    """Plot movement, stimulation, response, and response densities for one trial."""
+    if not timesteps_reach or timesteps_reach is None:
+        timesteps_reach = int(trial_data[0,5])
+    # possibly cut the data to the relevant timesteps
+    trial_data = trial_data[:(int(timesteps_reach)+_timesteps_transport_default()),:]
     # other data points
     x = trial_data[:,12] # position/distance
     orient = trial_data[:,11] # orientation
@@ -133,10 +350,10 @@ def plot_trial_progression(trial_data, timestep_bottle_appearance=None, timestep
     ax.legend()
     return fig
 
-# also plot entropies; with events and the three components in three subplots, horizontally
 def plot_entropies(entropies, timesteps_reach=100):
+    """Plot entropy traces by component for one trial."""
     # should be a 3D array of shape (timesteps, 5, 3)
-    entropies = entropies[:(timesteps_reach+model_core.timesteps_transport),:,:] # cut to the right size
+    entropies = entropies[:(timesteps_reach+_timesteps_transport_default()),:,:] # cut to the right size
     # visualize
     fig, axs = plt.subplots(1, 3)#, figsize=(15, 5))
     for j in range(3):
@@ -155,8 +372,8 @@ def plot_entropies(entropies, timesteps_reach=100):
     plt.tight_layout()
     return fig
 
-# reaction time plots
 def rt_plot2(rt_data):
+    """Plot RT condition means with error bars."""
     data = utilities.get_rt_df_(rt_data)
     fig, ax = plt.subplots()
     plt.errorbar(
@@ -186,25 +403,7 @@ def rt_plot2(rt_data):
 def single_event_over_trial_plot(densities, event_name="Event", bins=None, save=None, filetype="pdf",
                                  max_timesteps=None, row_height=0.22, dim_names=None,
                                  vmax_scale=1.05, rows_per_page=50, id=None):
-    """
-    Plot vertically-aligned small histograms for each timestep for a single event.
-    - densities: numpy array with shape (T, 3, B) or (T, B, 3), new: or (3, T, B)
-    - bins: number of histogram bins (optional, inferred from data)
-    - save: directory path to save the figure (e.g. `figures/`). If None, figure is returned but not saved.
-            The saved filename will be `{sanitized_event_name}.{filetype}` inside that directory. If the number
-            of timesteps exceeds `rows_per_page` and `filetype` is 'pdf', a multipage PDF will be written with one
-            page per `rows_per_page` timesteps.
-    - filetype: file extension to use when saving (no leading dot). Default: 'pdf'.
-    - max_timesteps: if set, acts as a hard cap (only first `max_timesteps` timesteps are considered for plotting/saving)
-    - rows_per_page: maximum number of rows (timesteps) per page; if the (capped) number of timesteps exceeds this
-                     value the returned figure will be truncated to the first `rows_per_page` timesteps and its title
-                     will note the truncation. Default: 200.
-    - row_height: height (inches) per timestep row -> controls final figure length
-    - dim_names: list of 3 strings for column titles (default: ["Dim 0","Dim 1","Dim 2"])
-    - vmax_scale: scale factor for y axis max (helps keep axes comparable)
-
-    Returns the Matplotlib Figure object for the first (truncated) page.
-    """
+    """Plot one event density over time as paged rows of small histograms."""
     densities = np.asarray(densities)
     if densities.ndim != 3:
         raise ValueError("densities must be a 3D array (timesteps x 3 x bins) or (timesteps x bins x 3)")
@@ -324,12 +523,14 @@ def single_event_over_trial_plot(densities, event_name="Event", bins=None, save=
                 fig_first.savefig(fullpath, bbox_inches='tight')
     return fig_first
 
-# Plot for multiple events and components; with heatmaps
-#
-def events_over_trial_plot_all(events_densities, save=None, filetype="png", id=None, event_name="All_Events"):
+def events_over_trial_plot_all(events_densities, save=None, filetype="png", id=None, event_name="All_Events", font_size=None):
+    """Plot all event/component density heatmaps in one figure."""
 
     #plt.rc("font", 6)
-    plt.rcParams.update({'font.size': 6})
+    #plt.rcParams.update({'font.size': 6})
+    if font_size is not None:
+        old_font_size = plt.rcParams["font.size"]
+        plt.rcParams["font.size"] = font_size
 
     fig, axs = plt.subplots(5, 9, figsize=(15, 10), constrained_layout=True)
     event_names = ["Idle", "Reach", "Grasp", "Transport", "Put-down"]
@@ -362,13 +563,20 @@ def events_over_trial_plot_all(events_densities, save=None, filetype="png", id=N
             safe_name += f"_{id}"
         filename = f"{safe_name}.{ext}"
         fullpath = os.path.join(outdir, filename)
-        fig.savefig(fullpath, bbox_inches='tight')
+        fig.savefig(fullpath, bbox_inches='tight', dpi=300)
 
     #return fig
+    if font_size is not None:
+        plt.rcParams["font.size"] = old_font_size
 
-# Plot for a single density over a trial; heatmap or subplots as above
 def plot_single_density(density, save=None, filetype="png", id=None, density_name="Density",
-                        type="heatmap", rows_per_col=100, max_timesteps=None, show_title=True):
+                        type="heatmap", rows_per_col=100, max_timesteps=None, show_title=True, font_size=None):
+    """Plot one density over time as a heatmap or paged row plot."""
+    # Set font size if necessary
+    if font_size is not None:
+        old_font_size = plt.rcParams["font.size"]
+        plt.rcParams["font.size"] = font_size
+
     data = np.asarray(density)
     # cut timesteps if needed
     if max_timesteps is not None:
@@ -415,11 +623,14 @@ def plot_single_density(density, save=None, filetype="png", id=None, density_nam
             safe_name += f"_{id}"
         filename = f"{safe_name}.{ext}"
         fullpath = os.path.join(outdir, filename)
-        fig.savefig(fullpath, bbox_inches='tight')
+        fig.savefig(fullpath, bbox_inches='tight', dpi=300)
+
+    if font_size is not None:
+        plt.rcParams["font.size"] = old_font_size
     return fig
 
-# a plot with four subplots for congruent/incongruent, upright/upside-down trials, focus
 def plot_focus_fours(trials_data):
+    """Plot focus values for congruent/incongruent and upright/upside-down trials."""
     # getting parts here depending on the indices
     congr_up_data = utilities.get_means_further_trials(trials_data[congr_upright_indices])
     incongr_up_data = utilities.get_means_further_trials(trials_data[incongr_upright_indices])
@@ -435,14 +646,14 @@ def plot_focus_fours(trials_data):
     # helper function to plot the focus values
     def plot_focus_subplot(ax, data, title):
         timesteps_reach = int(data[0, 5])
-        F = data[:(timesteps_reach + model_core.timesteps_transport), 19:24]
+        F = data[:(timesteps_reach + _timesteps_transport_default()), 19:24]
         ax.plot(F[:, 1], label="F[1] (reach)", alpha=0.7)
         ax.plot(F[:, 2], label="F[2] (grasp)", alpha=0.7)
         ax.plot(F[:, 3], label="F[3] (transp.)", alpha=0.7)
         ax.plot(F[:, 4], label="F[4] (put-d.)", alpha=0.7)
         ax.plot(F[:, 0], label="F[0] (idle)", alpha=0.7)
         ax.axvline(timesteps_reach, color='grey', alpha=0.5)
-        ax.set_xlim(0, timesteps_reach + model_core.timesteps_transport)
+        ax.set_xlim(0, timesteps_reach + _timesteps_transport_default())
         ax.set_title(title)
         ax.set_xlabel("Timestep")
         ax.set_ylabel("Focus value")
@@ -461,49 +672,56 @@ def plot_focus_fours(trials_data):
     plt.tight_layout()
     return fig
 
-# helper function to plot the focus values
 def plot_focus_subplot(ax, data, title):
+    """Draw one focus subplot on an existing axis."""
     timesteps_reach = int(data[0, 5])
-    F = data[:(timesteps_reach + model_core.timesteps_transport), 19:24]
+    F = data[:(timesteps_reach + _timesteps_transport_default()), 19:24]
     ax.plot(F[:, 1], label="F[1] (reach)", alpha=0.7)
     ax.plot(F[:, 2], label="F[2] (grasp)", alpha=0.7)
     ax.plot(F[:, 3], label="F[3] (transp.)", alpha=0.7)
     ax.plot(F[:, 4], label="F[4] (put-d.)", alpha=0.7)
     ax.plot(F[:, 0], label="F[0] (idle)", alpha=0.7)
     ax.axvline(timesteps_reach, color='grey', alpha=0.5)
-    ax.set_xlim(0, timesteps_reach + model_core.timesteps_transport)
+    ax.set_xlim(0, timesteps_reach + _timesteps_transport_default())
     ax.set_title(title)
     ax.set_xlabel("Timestep")
     ax.set_ylabel("Focus value")
     #return ax
 
-# same with just two conditions, upright or upside down - congruency should not matter here (for this)
-# a plot with four subplots for congruent/incongruent, upright/upside-down trials, focus
-def plot_focus_twos(trials_data):
-    # getting parts here depending on the indices
-    upright_indices = congr_upright_indices + incongr_upright_indices
-    updown_indices = congr_updown_indices + incongr_updown_indices
-    upright_data = utilities.get_means_further_trials(trials_data[upright_indices])
-    updown_data = utilities.get_means_further_trials(trials_data[updown_indices])
+def plot_focus_twos(trials_data, font_size=None):
+    """Plot focus averaged by upright and upside-down orientation."""
+    if font_size is not None:
+        old_font_size = plt.rcParams.get('font.size', None)
+        plt.rcParams.update({'font.size': font_size})
+    try:
+        # getting parts here depending on the indices
+        upright_indices = congr_upright_indices + incongr_upright_indices
+        updown_indices = congr_updown_indices + incongr_updown_indices
+        upright_data = utilities.get_means_further_trials(trials_data[upright_indices])
+        updown_data = utilities.get_means_further_trials(trials_data[updown_indices])
 
-    # # see if there are different timesteps_reach values or not, decide whether to share x row-wise or total
-    # t_reachs = trials_data[:,0,5]
-    # sharex = True if np.all(t_reachs == t_reachs[0]) else 'row'
-    # (for now, make them horizontally, not vertically)
+        # # see if there are different timesteps_reach values or not, decide whether to share x row-wise or total
+        # t_reachs = trials_data[:,0,5]
+        # sharex = True if np.all(t_reachs == t_reachs[0]) else 'row'
+        # (for now, make them horizontally, not vertically)
 
-    fig, axs = plt.subplots(1, 2, figsize=(12, 5), sharey=True)
+        fig, axs = plt.subplots(1, 2, figsize=(12, 5), sharey=True)
 
-    # Single subplots for each condition
-    plot_focus_subplot(axs[0], upright_data, "Upright")
-    axs[0].legend()
-    plot_focus_subplot(axs[1], updown_data, "Upside-Down")
+        # Single subplots for each condition
+        plot_focus_subplot(axs[0], upright_data, "Upright")
+        axs[0].legend()
+        plot_focus_subplot(axs[1], updown_data, "Upside-Down")
 
-    # Layout
-    plt.tight_layout()
-    return fig
+        # Layout
+        plt.tight_layout()
+        return fig
+    finally:
+        # restore old font size if necessary
+        if font_size is not None and old_font_size is not None and old_font_size != font_size:
+            plt.rcParams.update({'font.size': old_font_size})
 
-# same with inf_event instead of focus
 def plot_inf_event_fours(trials_data):
+    """Plot inferred event traces for the four trial-condition groups."""
     # getting parts here depending on the indices
     congr_up_data = utilities.get_means_further_trials(trials_data[congr_upright_indices])
     incongr_up_data = utilities.get_means_further_trials(trials_data[incongr_upright_indices])
@@ -519,7 +737,7 @@ def plot_inf_event_fours(trials_data):
     # helper function to plot the inferred event values
     def plot_inf_event_subplot(ax, data, title):
         timesteps_reach = int(data[0, 5])
-        ax.plot(data[:(timesteps_reach + model_core.timesteps_transport), 18], label="inferred event", color="black")
+        ax.plot(data[:(timesteps_reach + _timesteps_transport_default()), 18], label="inferred event", color="black")
         ax.axhline(0, color="lightblue", linestyle="dotted")
         ax.axhline(1, color="blue", linestyle="dotted")
         ax.axhline(2, color="orange", linestyle="dotted")
@@ -545,24 +763,8 @@ def plot_inf_event_fours(trials_data):
     return fig
 
 
-# New function, plotting focus (twos, i.e. for upright and upside-down beside each other for each)
-# for several conditions, 2D, e.g. 2x2 plots, given the parameters passed in
 def plot_multiple_conditions_focus(datasets,which_params, which_params_values, mod_name): # todo: for now, saving back where this is called? ...
-
-    """
-    Plot focus for multiple conditions arranged in a grid determined by
-    `which_params` and `which_params_values`.
-
-    - datasets: iterable of trials_data arrays (each array shaped like the other plotting
-      functions expect: N_trials x timesteps x features). The list order is assumed to match
-      the cartesian product of the parameter value lists (row-major: first param varies slowest).
-    - which_params: list of 1 or 2 parameter names (strings).
-    - which_params_values: list of iterables containing the values for each parameter.
-    - mod_name: unused, kept for compatibility
-
-    Returns a Matplotlib Figure where each grid cell contains two small sub-axes side-by-side
-    showing the Upright and Upside-Down averaged focus (reuse of the helper plot_focus_subplot).
-    """
+    """Plot focus comparisons for a two-parameter condition grid."""
 
     # Normalize inputs
     if which_params is None:
@@ -664,7 +866,7 @@ def plot_multiple_conditions_focus(datasets,which_params, which_params_values, m
                         ax_inner.set_xticks([])
                         return
                     timesteps_reach = int(data_inner[0, 5])
-                    F = data_inner[:(timesteps_reach + model_core.timesteps_transport), 19:24]
+                    F = data_inner[:(timesteps_reach + _timesteps_transport_default()), 19:24]
                     x = np.arange(F.shape[0])
                     # color mapping: 1->blue, 2->orange, 3->green, 4->purple, 0->lightblue
                     colmap = {1: 'tab:blue', 2: 'tab:orange', 3: 'tab:green', 4: 'tab:purple', 0: 'lightblue'}
@@ -674,7 +876,7 @@ def plot_multiple_conditions_focus(datasets,which_params, which_params_values, m
                     ax_inner.plot(x, F[:, 4], color=colmap[4], alpha=0.8)
                     ax_inner.plot(x, F[:, 0], color=colmap[0], alpha=0.8)
                     ax_inner.axvline(timesteps_reach, color='grey', alpha=0.5)
-                    ax_inner.set_xlim(0, timesteps_reach + model_core.timesteps_transport)
+                    ax_inner.set_xlim(0, timesteps_reach + _timesteps_transport_default())
                     # do not set titles or y-labels here (outer labels are used)
                     #  try and set them to none here ...
                     #ax_inner.set_yticks([])
@@ -714,18 +916,7 @@ def plot_multiple_conditions_focus(datasets,which_params, which_params_values, m
 
 
 def plot_multiple_conditions_focus_subfigures(datasets, which_params, which_params_values, mod_name=None, figsize=None):
-    """
-    Create a figure of subfigures where each subfigure shows the two-panel focus plot
-    (upright vs upside-down) for one condition cell.
-
-    - datasets: iterable of trials_data arrays (N_trials x timesteps x features), ordered
-      row-major according to the cartesian product of which_params_values.
-    - which_params: list of 0..2 parameter names (strings).
-    - which_params_values: list of iterables with parameter values.
-    - mod_name, figsize: optional (compatibility / override figure size).
-
-    Returns the Matplotlib Figure.
-    """
+    """Plot focus comparisons for a two-parameter grid using subfigures."""
     # Normalize inputs
     if which_params is None:
         which_params = []
@@ -844,7 +1035,7 @@ def plot_multiple_conditions_focus_subfigures(datasets, which_params, which_para
                         ax_plot.set_xticks([])
                         return
                     treach = int(data_plot[0, 5])
-                    F = data_plot[:(treach + model_core.timesteps_transport), 19:24]
+                    F = data_plot[:(treach + _timesteps_transport_default()), 19:24]
                     x = np.arange(F.shape[0])
                     ax_plot.plot(x, F[:, 1], color=colmap[1], alpha=0.9)
                     ax_plot.plot(x, F[:, 2], color=colmap[2], alpha=0.9)
@@ -852,7 +1043,7 @@ def plot_multiple_conditions_focus_subfigures(datasets, which_params, which_para
                     ax_plot.plot(x, F[:, 4], color=colmap[4], alpha=0.9)
                     ax_plot.plot(x, F[:, 0], color=colmap[0], alpha=0.9)
                     ax_plot.axvline(treach, color='grey', alpha=0.5)
-                    ax_plot.set_xlim(0, treach + model_core.timesteps_transport)
+                    ax_plot.set_xlim(0, treach + _timesteps_transport_default())
 
                 _plot_focus(left_ax, upright_data)
                 _plot_focus(right_ax, updown_data)
@@ -909,13 +1100,8 @@ def plot_multiple_conditions_focus_subfigures(datasets, which_params, which_para
     return fig
 
 
-# Function to plot focus plots for multiple values of one condition (like above, but not in a 2d grid, just 1d grid)
 def plot_condition_values_focus(datasets, which_param, which_param_values, mod_name=None, figsize=None):
-    """
-    Plot focus for multiple values of a single condition as vertically stacked rows.
-    Each row shows two panels side-by-side: Upright | Upside-down. X ticks/labels are shown
-    for every row. A dedicated bottom axis hosts a global xlabel so saving doesn't clip it.
-    """
+    """Plot focus comparisons for multiple values of one parameter."""
     # Normalize inputs
     if which_param is None:
         which_param = "Condition"
@@ -968,7 +1154,7 @@ def plot_condition_values_focus(datasets, which_param, which_param_values, mod_n
             ax_plot.set_xticks([])
             return
         treach = int(data_plot[0, 5])
-        F = data_plot[:(treach + model_core.timesteps_transport), 19:24]
+        F = data_plot[:(treach + _timesteps_transport_default()), 19:24]
         x = np.arange(F.shape[0])
         colmap = {1: 'tab:blue', 2: 'tab:orange', 3: 'tab:green', 4: 'tab:red', 0: 'lightblue'}
         ax_plot.plot(x, F[:, 1], color=colmap[1], alpha=0.9)
@@ -977,7 +1163,7 @@ def plot_condition_values_focus(datasets, which_param, which_param_values, mod_n
         ax_plot.plot(x, F[:, 4], color=colmap[4], alpha=0.9)
         ax_plot.plot(x, F[:, 0], color=colmap[0], alpha=0.9)
         ax_plot.axvline(treach, color='grey', alpha=0.5)
-        ax_plot.set_xlim(0, treach + model_core.timesteps_transport)
+        ax_plot.set_xlim(0, treach + _timesteps_transport_default())
 
     # Fill rows
     datasets_list = list(datasets)
@@ -1150,13 +1336,7 @@ def plot_condition_values_focus(datasets, which_param, which_param_values, mod_n
 
 
 def plot_event_mappings(mappings=None, cmap='Blues', figsize=(10, 4), save_folder=None, n_columns=3):
-    """
-    Visualize 2x2 event mapping matrices.
-    - mappings: dict(name -> 2x2 numpy array). If None, tries to use names from globals() (suitable when run inside the model file).
-    - cmap: matplotlib colormap.
-    - figsize: overall figure size.
-    - save_folder: if provided, saves the figure as PNG there.
-    """
+    """Plot event mapping matrices, optionally saving the figure."""
     # default try to load common names from module globals (works when placed in same file)
     if mappings is None:
         candidates = ["M_none","M_even","M_default","M_reach","M_upright","M_upsidedown",
@@ -1167,7 +1347,7 @@ def plot_event_mappings(mappings=None, cmap='Blues', figsize=(10, 4), save_folde
             if name in g:
                 mappings[name] = np.asarray(g[name], dtype=float)
     if not mappings:
-        raise ValueError("Keine Mappings übergeben und keine Standardvariablen gefunden.")
+        raise ValueError("No mappings found.")
 
     n = len(mappings)
     cols = min(n_columns, n)
@@ -1186,7 +1366,7 @@ def plot_event_mappings(mappings=None, cmap='Blues', figsize=(10, 4), save_folde
             try:
                 mat = mat.reshape((2,2))
             except:
-                raise ValueError(f"Mapping {name} hat Form {mat.shape}, erwartet (2,2).")
+                raise ValueError(f"Mapping {name} has shape {mat.shape}, expected (2,2).")
         im = ax.imshow(mat, vmin=0, vmax=max(1.0, mat.max()), cmap=cmap, aspect='auto')
         # annotate values
         for i in range(2):
@@ -1238,3 +1418,63 @@ def plot_event_mappings(mappings=None, cmap='Blues', figsize=(10, 4), save_folde
         fig.savefig(fullpath, dpi=300, bbox_inches='tight')
     plt.show()
 
+
+def plot_focus_one(trials_data, t_calc=None, font_size=None):
+    """Plot average focus values across all supplied trials."""
+    old_font_size = None
+    if font_size is not None:
+        old_font_size = plt.rcParams.get('font.size', None)
+        plt.rcParams.update({'font.size': font_size})
+
+    try:
+        # Mean over all passed trial groups (same helper used by split focus plots).
+        data = utilities.get_means_further_trials(trials_data)
+        timesteps_reach = int(data[0, 5])
+        max_t = min(int(timesteps_reach + _timesteps_transport_default()), data.shape[0])
+        F = data[:max_t, 19:24]
+
+        fig, ax = plt.subplots(figsize=(8, 5))
+        plot_order = [1, 2, 3, 4, 0]
+        labels = ["F[1] (reach)", "F[2] (grasp)", "F[3] (transp.)", "F[4] (put-d.)", "F[0] (idle)"]
+
+        lines = []
+        for idx, label in zip(plot_order, labels):
+            line, = ax.plot(F[:, idx], label=label, alpha=0.8)
+            lines.append((idx, line))
+
+        ax.axvline(timesteps_reach, color='grey', alpha=0.6)
+        ax.set_xlim(0, max_t)
+        ax.set_xlabel("Timestep")
+        ax.set_ylabel("Focus value")
+        ax.set_title("Focus (overall mean)")
+        ax.legend()
+
+        if t_calc is not None:
+            t_points = sorted({int(t) for t in t_calc if 0 <= int(t) < max_t})
+            if t_points:
+                # Mark requested timesteps and add an in-plot value summary for each one.
+                summary_lines = []
+                for t in t_points:
+                    ax.axvline(t, color='lightgrey', linestyle=':', linewidth=0.8, alpha=0.8)
+                    for idx, line in lines:
+                        ax.scatter(t, F[t, idx], color=line.get_color(), s=16, zorder=4)
+                    summary_lines.append(
+                        f"t={t}: i={F[t,0]:.2f}, r={F[t,1]:.2f}, g={F[t,2]:.2f}, tr={F[t,3]:.2f}, pd={F[t,4]:.2f}"
+                    )
+
+                ax.text(
+                    0.01,
+                    0.99,
+                    "\n".join(summary_lines),
+                    transform=ax.transAxes,
+                    va='top',
+                    ha='left',
+                    fontsize=max(7, plt.rcParams.get('font.size', 10) - 1),
+                    bbox=dict(facecolor='white', alpha=0.75, edgecolor='lightgrey'),
+                )
+
+        plt.tight_layout()
+        return fig
+    finally:
+        if font_size is not None and old_font_size is not None and old_font_size != font_size:
+            plt.rcParams.update({'font.size': old_font_size})

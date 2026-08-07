@@ -7,8 +7,8 @@ from itertools import product
 import matplotlib.pyplot as plt
 import numpy as np
 
-import model_core__new as model_core
-import utilities__new as utilities
+import model_core
+import utilities
 
 
 LEFT = 1
@@ -301,7 +301,7 @@ def run_grid_search(args):
         np.savez(args.data_folder + test_curr + ".npz", rt_data=RTs, res_data=trial_datasets, entropies=entropies_all)
 
         if args.extra_trial_plots:
-            from plotting__new import plot_focus_twos
+            from plotting import plot_focus_twos
             fig = plot_focus_twos(trial_datasets, font_size=8)
             fig.savefig(figures_folder + "plot_focus_twos.png", dpi=300)
             plt.close(fig)
