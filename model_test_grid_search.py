@@ -20,9 +20,9 @@ UPSIDE_DOWN = -1
 #folder = "Experiments-Results-gridsearch/"
 folder = "Exp-Results-search/"
 
-test = "t_73_8_"
+test = "basic_"
 
-mod = "t13_sampling"
+mod = "sampling"
 
 if mod is not None:
     test += mod + "_"

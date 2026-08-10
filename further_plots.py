@@ -837,12 +837,12 @@ if __name__ == "__main__":
     dlr = 0.03
     prs = 0.01#[0.01, 0.1]
 
-    mod = "t13_sampling"
+    mod = "sampling"
 
     file_path_data = "Exp-Data"
     file_path_figs = "Exp-Results-search"
 
-    test_base = "t_73_8_"
+    test_base = "basic_"
 
     multiple_plot = True
 

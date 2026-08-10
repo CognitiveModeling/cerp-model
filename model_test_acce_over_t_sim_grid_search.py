@@ -19,8 +19,8 @@ img_folder = "Exp-Results-search/"
 
 
 # Parameters used to construct dataset names when filenames is None.
-test = "t_73_8_"
-mod = "t13_sampling"
+test = "basic_"
+mod = "sampling"
 
 bins = 100
 l_r = 0.01
@@ -33,8 +33,8 @@ res = 1
 
 sfn = 0.01
 dlr = 0.03
-prs = [0.01, 0.1]
-div = [0, 0.1, "v0.1_2"]
+prs = 0.01#[0.01, 0.1]
+div = 0#[0, 0.1, "v0.1_2"]
 
 timesteps_transport = 100
 timesteps_reach_shorter = 100
@@ -47,14 +47,14 @@ timesteps_stim_in_file = 0
 # to build filenames from the parameter grid above.
 filenames = None
 # filenames = [
-#     "t_73_8_t13_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "t_73_8_t13_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "t_73_8_t13_no_fwd_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "t_73_8_t13_no_fwd_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "t_73_8_t13_thr_Inf_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "t_73_8_t13_thr_Inf_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "t_73_8_t13_no_fwd_thr_Inf_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "t_73_8_t13_no_fwd_thr_Inf_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_no_fwd_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_no_fwd_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_thr_Inf_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_thr_Inf_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_no_fwd_thr_Inf_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_no_fwd_thr_Inf_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
 # ]
 manual_which_params = None
 manual_which_params_values = None
@@ -68,7 +68,8 @@ plot_several_acce_base = None
 #     "no motor uncertainty, no drift", "no motor uncertainty, drift",
 #     "neither, no drift", "neither, drift",
 # ]
-line_specs = ["k-", "k--", "m-", "m--", "g-", "g--", "c-", "c--"]
+line_specs = None
+# line_specs = ["k-", "k--", "m-", "m--", "g-", "g--", "c-", "c--"]
 
 # Difference plots compare adjacent groups of files when enabled.
 diff_specs = None

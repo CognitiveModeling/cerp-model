@@ -20,14 +20,21 @@ env/
 *~
 
 # Generated model data, results, and plots
-Data/
-Experiments-Data/
-Exp-Data/
-Experiments-Results-gridsearch/
-Exp-Results-search/
+Data/*
+Experiments-Data/*
+Exp-Data/*
+Experiments-Results-gridsearch/*
+Exp-Results-search/*
 Plots/
 output/
 
 # Operating-system metadata
 .DS_Store
 Thumbs.db
+
+# Example data
+!Exp-Data/basic_*
+!Exp-Results-search/basic_*
+!Exp-Data/RTs_sequence/
+Exp-Data/RTs_sequence/*
+!Exp-Data/RTs_sequence/basic_*.csv

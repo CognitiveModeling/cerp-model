@@ -1,0 +1,7 @@
+Mean RTs per bottle orientation: 75.5975, 75.1425
+Mean RTs per stimulated finger: 75.3225, 75.4175
+Mean RTs per distractor side: 75.4725, 75.2675
+Mean RTs for congruent and incongruent trials: 68.6525, 82.0875
+Mean RTs for congruent upright and upside-down trials: 68.405, 68.9
+Mean RTs for incongruent upright and upside-down trials: 82.79, 81.385
+Overall mean RT difference for congruent and incongruent trials (acce?): -13.435000000000002
