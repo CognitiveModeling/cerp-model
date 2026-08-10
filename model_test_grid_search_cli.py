@@ -73,8 +73,8 @@ def parse_args():
     parser = argparse.ArgumentParser(
         description="Run the cleaned aCCE model grid search with command-line parameters."
     )
-    parser.add_argument("--test", default="t_73_8_", help="Base test name prefix.")
-    parser.add_argument("--mod-stub", default="t13", help="Base mod name before allocation mode.")
+    parser.add_argument("--test", default="basic_", help="Base test name prefix.")
+    parser.add_argument("--mod-stub", default="", help="Base mod name before allocation mode.")
     parser.add_argument(
         "--mod-extra",
         action="append",

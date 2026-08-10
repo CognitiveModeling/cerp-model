@@ -284,8 +284,8 @@ def server(input, output, session):
 
     #path = "Experiments-Data/"
     path = "Exp-Data/"
-    test_base = "t_73_8_"
-    mod_stub = "t13"
+    test_base = "basic_"
+    mod_stub = ""
 
     @reactive.effect
     @reactive.event(input.calculate, ignore_none=False)
