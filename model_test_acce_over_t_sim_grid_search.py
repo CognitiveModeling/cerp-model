@@ -25,18 +25,18 @@ test = "basic_"
 mod = "sampling"
 
 bins = 100
-l_r = [0.001,0.005,0.01,0.05,0.2] # 0.01
+l_r = 0.01#[0.001,0.005,0.01,0.05,0.2] # 0.01
 noise_base = 0.005
 
-b = [0.5,1,3,5] # 3
+b = 3#[0.5,1,3,5] # 3
 decay_par = 0.1
 len_reps = 100
 res = 1
 
 sfn = 0.01
 dlr = 0.03
-prs = [0.01, 0.1]
-div = [0, 0.1]
+prs = 0.01#[0.01, 0.1]
+div = 0#[0, 0.1]
 
 plot_sensitivity_grid = False # False runs the sequence, overlay and difference plots.
 sensitivity_axes = ("b", "lr")  # Set the corresponding variables to the values to plot.
@@ -54,16 +54,6 @@ timesteps_stim_in_file = 0
 filenames = None
 manual_which_params = None
 manual_which_params_values = None
-# filenames = [
-#     "basic_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "basic_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "basic_no_fwd_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "basic_no_fwd_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "basic_thr_Inf_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "basic_thr_Inf_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "basic_no_fwd_thr_Inf_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-#     "basic_no_fwd_thr_Inf_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-# ] # ablation comparison (Fig. 9)
 
 # Optional labels and line styles for overlay plots.
 plot_sequence = True # False
@@ -74,7 +64,18 @@ line_specs = None
 # Difference plots compare adjacent groups of files when enabled.
 diff_specs = None
 diff_line_specs = None
+
 # Ablation comparison (Fig. 9)
+# filenames = [
+#     "basic_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_no_fwd_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_no_fwd_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_thr_Inf_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_thr_Inf_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_no_fwd_thr_Inf_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_no_fwd_thr_Inf_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+# ]
 # plot_several_acce_base = [
 #     "no drift", "drift", "no fwd-model, no drift", "no fwd-model, drift",
 #     "no motor uncertainty, no drift", "no motor uncertainty, drift",
@@ -82,26 +83,35 @@ diff_line_specs = None
 # ]
 # line_specs = ["k-", "k--", "m-", "m--", "g-", "g--", "c-", "c--"]
 # diff_specs = (2, ["base model", "no fwd-model", "no motor uncertainty", "neither"])
+# diff_line_specs = ["k-", "m-", "g-", "c-"]
 
 # drift and drift prior comparison (Fig. 8B)
-filenames = [
-    "basic_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-    "basic_sampling_dlr0.03_prs0.05_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-    "basic_sampling_dlr0.03_prs0.1_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-    "basic_sampling_dlr0.03_prs0.01_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-    "basic_sampling_dlr0.03_prs0.05_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-    "basic_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-    "basic_sampling_dlr0.03_prs0.01_div_v0.1_2_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-    "basic_sampling_dlr0.03_prs0.05_div_v0.1_2_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-    "basic_sampling_dlr0.03_prs0.1_div_v0.1_2_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-]
-plot_several_acce_base = [
-    "no drift (prior sd 0.01)",  "no drift (prior sd 0.05)", "no drift (prior sd 0.1)",
-    "constant drift (prior sd 0.01)", "constant drift (prior sd 0.05)", "constant drift (prior sd 0.1)",
-    "random drift (prior sd 0.01)", "random drift (prior sd 0.05)", "random drift (prior sd 0.1)"
-]
-line_specs = ["b-", "b--", "b:", "r-", "r--", "r:", "k-", "k--", "k:"]
+# filenames = [
+#     "basic_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_sampling_dlr0.03_prs0.05_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_sampling_dlr0.03_prs0.1_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_sampling_dlr0.03_prs0.01_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_sampling_dlr0.03_prs0.05_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_sampling_dlr0.03_prs0.01_div_v0.1_2_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_sampling_dlr0.03_prs0.05_div_v0.1_2_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+#     "basic_sampling_dlr0.03_prs0.1_div_v0.1_2_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+# ]
+# plot_several_acce_base = [
+#     "no drift (prior sd 0.01)",  "no drift (prior sd 0.05)", "no drift (prior sd 0.1)",
+#     "constant drift (prior sd 0.01)", "constant drift (prior sd 0.05)", "constant drift (prior sd 0.1)",
+#     "random drift (prior sd 0.01)", "random drift (prior sd 0.05)", "random drift (prior sd 0.1)"
+# ]
+# line_specs = ["b-", "b--", "b:", "r-", "r--", "r:", "k-", "k--", "k:"]
 
+# Comparison for baseline, constant drift and random drift conditions (here for Ablation A7B+C)
+filenames = [
+    "basic_sampling_ant_half_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+    "basic_sampling_ant_half_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+    "basic_sampling_ant_half_dlr0.03_prs0.1_div_v0.1_2_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0"
+]
+plot_several_acce_base = ["no drift", "constant drift", "random drift"]
+line_specs = ["b-", "r-", "k-"]
 
 font_size = 12
 to_save_for_each = ["mean", "max", "min", 10, 20, 30, 50, 70]
@@ -229,7 +239,7 @@ def save_sequence_plot(testfolder, RTs_seq, t_stim_to_run, idx, compressed):
     plt.plot(t_stim_to_run, RTs_seq[:, 8] - RTs_seq[:, 6], color="orange", label="aCCE Upside-Down")
     plt.xlabel("Timestep of Stimulation")
     plt.ylabel("Simulated aCCE (Response Time difference)")
-    plt.ylim(0, 21)
+    #plt.ylim(0, 21)
     plt.legend()
     plt.tight_layout()
     suffix = "_compressed" if compressed else ""

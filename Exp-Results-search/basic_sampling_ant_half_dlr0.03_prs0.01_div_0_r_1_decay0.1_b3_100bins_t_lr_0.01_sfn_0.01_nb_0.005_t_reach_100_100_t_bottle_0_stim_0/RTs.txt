@@ -1,0 +1,7 @@
+Mean RTs per bottle orientation: 74.5275, 74.4525
+Mean RTs per stimulated finger: 74.5375, 74.4425
+Mean RTs per distractor side: 74.5075, 74.4725
+Mean RTs for congruent and incongruent trials: 70.2275, 78.7525
+Mean RTs for congruent upright and upside-down trials: 70.19, 70.265
+Mean RTs for incongruent upright and upside-down trials: 78.865, 78.64
+Overall aCCE (mean incongruent RT minus mean congruent RT): 8.524999999999991
