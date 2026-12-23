@@ -3,7 +3,9 @@
 
 import os
 import re
+from copy import copy
 from itertools import product
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -23,18 +25,23 @@ test = "basic_"
 mod = "sampling"
 
 bins = 100
-l_r = 0.01
+l_r = [0.001,0.005,0.01,0.05,0.2] # 0.01
 noise_base = 0.005
 
-b = 3
+b = [0.5,1,3,5] # 3
 decay_par = 0.1
 len_reps = 100
 res = 1
 
 sfn = 0.01
 dlr = 0.03
-prs = 0.01#[0.01, 0.1]
-div = 0#[0, 0.1, "v0.1_2"]
+prs = [0.01, 0.1]
+div = [0, 0.1]
+
+plot_sensitivity_grid = False # False runs the sequence, overlay and difference plots.
+sensitivity_axes = ("b", "lr")  # Set the corresponding variables to the values to plot.
+show_sensitivity_plots = True # False
+pair_prs_and_div = True  # False crosses both lists in sequence mode.
 
 timesteps_transport = 100
 timesteps_reach_shorter = 100
@@ -42,10 +49,11 @@ timesteps_reach_longer = 100
 timestep_bottle_appearance = 0
 timesteps_stim_in_file = 0
 
-
 # Manual filename presets can be used for targeted comparisons. Leave as None
 # to build filenames from the parameter grid above.
 filenames = None
+manual_which_params = None
+manual_which_params_values = None
 # filenames = [
 #     "basic_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
 #     "basic_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
@@ -55,26 +63,44 @@ filenames = None
 #     "basic_thr_Inf_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
 #     "basic_no_fwd_thr_Inf_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
 #     "basic_no_fwd_thr_Inf_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
-# ]
-manual_which_params = None
-manual_which_params_values = None
-
+# ] # ablation comparison (Fig. 9)
 
 # Optional labels and line styles for overlay plots.
 plot_sequence = True # False
+plot_rt_sequence = False  # Congruent/incongruent response times over stimulation time (as in Fig. A6B).
+rt_sequence_as_latency = False  # Subtract stimulation time to plot response latency.
 plot_several_acce_base = None
+line_specs = None
+# Difference plots compare adjacent groups of files when enabled.
+diff_specs = None
+diff_line_specs = None
+# Ablation comparison (Fig. 9)
 # plot_several_acce_base = [
 #     "no drift", "drift", "no fwd-model, no drift", "no fwd-model, drift",
 #     "no motor uncertainty, no drift", "no motor uncertainty, drift",
 #     "neither, no drift", "neither, drift",
 # ]
-line_specs = None
 # line_specs = ["k-", "k--", "m-", "m--", "g-", "g--", "c-", "c--"]
-
-# Difference plots compare adjacent groups of files when enabled.
-diff_specs = None
 # diff_specs = (2, ["base model", "no fwd-model", "no motor uncertainty", "neither"])
-diff_line_specs = None
+
+# drift and drift prior comparison (Fig. 8B)
+filenames = [
+    "basic_sampling_dlr0.03_prs0.01_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+    "basic_sampling_dlr0.03_prs0.05_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+    "basic_sampling_dlr0.03_prs0.1_div_0_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+    "basic_sampling_dlr0.03_prs0.01_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+    "basic_sampling_dlr0.03_prs0.05_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+    "basic_sampling_dlr0.03_prs0.1_div_0.1_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+    "basic_sampling_dlr0.03_prs0.01_div_v0.1_2_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+    "basic_sampling_dlr0.03_prs0.05_div_v0.1_2_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+    "basic_sampling_dlr0.03_prs0.1_div_v0.1_2_r_1_decay0.1_b3_100bins_t_lr_0.01_sfn_0.01_nb_0.005_t_reach_100_100_t_bottle_0_stim_0",
+]
+plot_several_acce_base = [
+    "no drift (prior sd 0.01)",  "no drift (prior sd 0.05)", "no drift (prior sd 0.1)",
+    "constant drift (prior sd 0.01)", "constant drift (prior sd 0.05)", "constant drift (prior sd 0.1)",
+    "random drift (prior sd 0.01)", "random drift (prior sd 0.05)", "random drift (prior sd 0.1)"
+]
+line_specs = ["b-", "b--", "b:", "r-", "r--", "r:", "k-", "k--", "k:"]
 
 
 font_size = 12
@@ -95,18 +121,6 @@ def parse_alpha_lr(*sources):
     return model_core.alpha_lr
 
 
-def rt_sequence_file(testfolder):
-    """Return the saved RT-sequence file path and compression flag."""
-    base = os.path.join(folder, "RTs_sequence", testfolder + "_RTs_seq")
-    uncompressed = base + "_all.csv"
-    compressed = base + "_c.csv"
-    if os.path.exists(uncompressed):
-        return uncompressed, False
-    if os.path.exists(compressed):
-        return compressed, True
-    return uncompressed, False
-
-
 def ensure_plot_dirs(testfolders):
     """Create output directories used by the summary and comparison plots."""
     os.makedirs(os.path.join(img_folder, "Plots"), exist_ok=True)
@@ -114,19 +128,8 @@ def ensure_plot_dirs(testfolders):
         os.makedirs(os.path.join(img_folder, testfolder), exist_ok=True)
 
 
-def build_filenames():
-    """Build filenames from the configured grid unless manual filenames are set."""
-    if filenames:
-        which_params = manual_which_params or []
-        which_params_values = manual_which_params_values or []
-        if which_params and which_params_values:
-            combinations = list(product(*which_params_values))
-            param_dicts = [dict(zip(which_params, combo)) for combo in combinations]
-        else:
-            param_dicts = [{} for _ in filenames]
-        return filenames, which_params, which_params_values, param_dicts
-
-    generated, which_params, which_params_values = get_filenames(
+def configured_filename_options():
+    return dict(
         test_base=test,
         res=res,
         decay_par=decay_par,
@@ -147,24 +150,72 @@ def build_filenames():
         timestep_stim=timesteps_stim_in_file,
     )
 
+
+def paired_prior_and_drift(priors, drifts):
+    """Pair list entries in order, or reuse a scalar for each entry of the other list."""
+    priors = priors if isinstance(priors, list) else [priors]
+    drifts = drifts if isinstance(drifts, list) else [drifts]
+    count = max(len(priors), len(drifts))
+    if len(priors) == 1:
+        priors = priors * count
+    if len(drifts) == 1:
+        drifts = drifts * count
+    if not priors or len(priors) != len(drifts):
+        raise ValueError("prs and div must have the same number of entries when paired")
+    return list(zip(priors, drifts))
+
+
+def named_runs(options):
+    generated, which_params, which_params_values = get_filenames(**options)
     which_params = which_params or []
     which_params_values = which_params_values or []
-    param_combinations = list(product(*which_params_values)) if which_params else [()]
+    param_combinations = product(*which_params_values)
     param_dicts = [dict(zip(which_params, combo)) for combo in param_combinations]
     return generated, which_params, which_params_values, param_dicts
+
+
+def build_filenames():
+    """Build filenames from the configured grid unless manual filenames are set."""
+    if filenames:
+        which_params = manual_which_params or []
+        which_params_values = manual_which_params_values or []
+        if which_params and which_params_values:
+            param_dicts = [dict(zip(which_params, combo)) for combo in product(*which_params_values)]
+        else:
+            param_dicts = [{} for _ in filenames]
+        return filenames, which_params, which_params_values, param_dicts
+
+    options = configured_filename_options()
+    if not pair_prs_and_div or not (isinstance(prs, list) and isinstance(div, list)):
+        return named_runs(options)
+
+    generated, param_dicts = [], []
+    pairs = paired_prior_and_drift(prs, div)
+    for prior, drift in pairs:
+        runs, names, values, params = named_runs(dict(options, prs=prior, div=drift))
+        generated.extend(runs)
+        param_dicts.extend(dict(p, prs=prior, div=drift) for p in params)
+    if len(set(d for _, d in pairs)) > 1:
+        names.append("div")
+        values.append(list(dict.fromkeys(d for _, d in pairs)))
+    # A prior that varies only with drift belongs to the same comparison condition.
+    # Keep it as a separate grouping factor if a drift value repeats at different priors.
+    if len({p for p, _ in pairs}) > 1 and len({d for _, d in pairs}) < len(pairs):
+        names.append("prs")
+        values.append(list(dict.fromkeys(p for p, _ in pairs)))
+    return generated, names, values, param_dicts
 
 
 def compute_or_load_rt_sequence(testfolder):
     """Compute or load the RT sequence using the shared utility implementation."""
     alpha_lr = parse_alpha_lr(mod, testfolder)
-    RTs_seq = utilities.run_rts_over_time(
+    return utilities.run_rts_over_time(
         testfolder,
         folder=folder,
         alpha_lr=alpha_lr,
         threshold=model_core.threshold,
+        return_info=True,
     )
-    path, compressed = rt_sequence_file(testfolder)
-    return RTs_seq, path, compressed
 
 
 def save_sequence_plot(testfolder, RTs_seq, t_stim_to_run, idx, compressed):
@@ -184,6 +235,36 @@ def save_sequence_plot(testfolder, RTs_seq, t_stim_to_run, idx, compressed):
     suffix = "_compressed" if compressed else ""
     plt.savefig(os.path.join(img_folder, testfolder, f"plot_RTs_sequence_3_n{suffix}.png"), dpi=300)
     plt.close("all")
+
+
+def save_rt_sequence_plot(testfolder, RTs_seq, t_stim_to_run, compressed, *, as_latency=False):
+    """Plot the congruent and incongruent mean response times and their SDs."""
+    stimulation_steps = np.asarray(t_stim_to_run)
+    offset = stimulation_steps if as_latency else 0
+    congruent = RTs_seq[:, 1] - offset
+    incongruent = RTs_seq[:, 2] - offset
+    std_congruent = RTs_seq[:, 9]
+    std_incongruent = RTs_seq[:, 10]
+
+    fig, ax = plt.subplots(figsize=(10, 6))
+    ax.plot(stimulation_steps, congruent, marker=".", color="green", label="Mean RT Congruent")
+    ax.plot(stimulation_steps, incongruent, marker=".", color="red", label="Mean RT Incongruent")
+    ax.fill_between(stimulation_steps, congruent - std_congruent, congruent + std_congruent,
+                    color="green", alpha=0.3, label="Std Dev Congruent")
+    ax.fill_between(stimulation_steps, incongruent - std_incongruent, incongruent + std_incongruent,
+                    color="red", alpha=0.3, label="Std Dev Incongruent")
+    ax.fill_between(stimulation_steps, congruent, incongruent, color="gray", alpha=0.5, label="aCCE (area)")
+    ax.set_xlabel("Timestep of Stimulation")
+    ax.set_ylabel("Response latency (timesteps)" if as_latency else "Response timestep")
+    ax.legend()
+    fig.tight_layout()
+
+    name = "plot_RTs_over_t_latency" if as_latency else "plot_RTs_over_t"
+    suffix = "_compressed" if compressed else ""
+    path = os.path.join(img_folder, testfolder, f"{name}{suffix}.png")
+    fig.savefig(path, dpi=300)
+    plt.close(fig)
+    return path
 
 
 def summarize_sequence(testfolder, RTs_seq, current_params, which_params):
@@ -244,7 +325,7 @@ def plot_overlay(testfolders, res_files_used, t_stim_to_run, current_params, whi
 
     plt.subplots(figsize=(10, 6))
     for idx, filename in enumerate(res_files_used):
-        RTs_seq = np.loadtxt(filename, delimiter="\t")
+        RTs_seq = np.loadtxt(filename, delimiter="\t", ndmin=2)
         label = plot_several_acce_base[idx]
         if line_specs is not None and idx < len(line_specs):
             plt.plot(t_stim_to_run, RTs_seq[:, 0], line_specs[idx], label=label)
@@ -274,8 +355,8 @@ def plot_pairwise_differences(testfolders, res_files_used, t_stim_to_run):
     plt.figure(figsize=(10, 6))
     for i, label in enumerate(labels_diff):
         files = [res_files_used[i * diff_val], res_files_used[i * diff_val + 1]]
-        RTs_seq_0 = np.loadtxt(files[0], delimiter="\t")
-        RTs_seq_1 = np.loadtxt(files[1], delimiter="\t")
+        RTs_seq_0 = np.loadtxt(files[0], delimiter="\t", ndmin=2)
+        RTs_seq_1 = np.loadtxt(files[1], delimiter="\t", ndmin=2)
         diff_acce = RTs_seq_0[:, 0] - RTs_seq_1[:, 0]
         if diff_line_specs and i < len(diff_line_specs):
             plt.plot(t_stim_to_run, diff_acce, diff_line_specs[i], label=label)
@@ -561,14 +642,213 @@ def plot_div_differences(which_params, which_params_values, param_combinations, 
     print("Saved diff plots to", os.path.join(img_folder, "Plots"))
 
 
+HEATMAP_AXIS_PARAMETERS = (
+    "b", "l_r", "dlr", "res", "decay_par", "bins", "sfn", "noise",
+    "reps",
+)
+HEATMAP_PARAMETER_ALIASES = {"lr": "l_r", "noise_base": "noise", "len_reps": "reps"}
+
+
+def heatmap_param_label(name):
+    return "lr" if name == "l_r" else name
+
+
+def heatmap_axis_label(name):
+    return r"$\lambda$" if name == "l_r" else heatmap_param_label(name)
+
+
+def plot_timecourse_grid(curves, rows, columns, color_label, colors):
+    """Draw one time strip per parameter pair on a common color scale."""
+    row_param, row_values = rows
+    col_param, col_values = columns
+    fig, axes = plt.subplots(
+        len(row_values), len(col_values), figsize=(max(8, 3.6 * len(col_values)),
+                                                  max(4, 1.3 * len(row_values) + 0.8)),
+        sharex=True, squeeze=False, constrained_layout=True,
+    )
+    last_step = curves.shape[-1] - 1
+    for (i, j), ax in np.ndenumerate(axes):
+        curve = curves[i, j]
+        im = ax.imshow(curve[np.newaxis, :], aspect="auto", interpolation="nearest", **colors)
+        ax.set_yticks([])
+        ax.tick_params(axis="x", length=3, labelsize=9)
+        if i == 0:
+            ax.set_title(f"{heatmap_axis_label(col_param)} = {col_values[j]:g}")
+        if j == 0:
+            ax.set_ylabel(f"{heatmap_axis_label(row_param)} = {row_values[i]:g}",
+                          rotation=0, labelpad=24, va="center")
+        if not np.isfinite(curve).any():
+            ax.text(0.5, 0.5, "n/a", transform=ax.transAxes, ha="center", va="center")
+
+    axes[-1, 0].set_xticks([*range(0, last_step, 25), last_step])
+    fig.supxlabel("Stimulation step")
+    fig.colorbar(im, ax=axes.ravel(), label=color_label)
+    return fig
+
+
+def plot_sensitivity_heatmaps(data_dir, output_dir, *, rows=None, columns=None,
+                              fixed=None, study=None, show=False):
+    """Compare baseline and constant drift over two configurable parameter axes."""
+    settings = configured_filename_options()
+    fixed = fixed or {}
+    settings.update(fixed)
+    if study is not None:
+        settings["mod"] = study
+    axis_names = tuple(HEATMAP_PARAMETER_ALIASES.get(name, name) for name in sensitivity_axes)
+
+    def configured_axis(name):
+        if name not in HEATMAP_AXIS_PARAMETERS:
+            raise ValueError(f"{name!r} cannot be used as a sensitivity axis")
+        values = settings[name]
+        return name, tuple(values) if isinstance(values, list) else (values,)
+
+    rows = rows if rows is not None else configured_axis(axis_names[0])
+    columns = columns if columns is not None else configured_axis(axis_names[1])
+    row_param, row_values = rows
+    col_param, col_values = columns
+    if row_param == col_param or {row_param, col_param} & fixed.keys():
+        raise ValueError("Sensitivity axes must be different and cannot also be fixed")
+    pairs = paired_prior_and_drift(settings.pop("prs"), settings.pop("div"))
+    if len(pairs) != 2 or pairs[0] == pairs[1]:
+        raise ValueError("Set prs and div to describe two distinct conditions in sensitivity mode")
+    for name in settings.keys() - {row_param, col_param}:
+        if isinstance(settings[name], list):
+            if len(settings[name]) != 1:
+                raise ValueError(f"Set {name} to one value or use it as a sensitivity axis")
+            settings[name] = settings[name][0]
+
+    row_label, col_label = map(heatmap_param_label, (row_param, col_param))
+    row_axis_label, col_axis_label = map(heatmap_axis_label, (row_param, col_param))
+    reach_steps = min(settings["timesteps_reach_shorter"], settings["timesteps_reach_longer"])
+    study = settings["mod"]
+    rates = [p for p in ("l_r", "dlr") if p not in (row_param, col_param)]
+    row_tag = "-".join(map(str, row_values))
+    col_tag = "-".join(map(str, col_values))
+    fixed_tag = "".join(f"_{heatmap_param_label(p)}_{settings[p]}" for p in sorted(set(rates) | fixed.keys()))
+    stem = f"acce_sensitivity_{study}_{row_label}_{row_tag}_by_{col_label}_{col_tag}{fixed_tag}"
+    data_dir = Path(data_dir)
+    data_folder = f"{data_dir.as_posix()}/"
+    cache_dir = data_dir / "RTs_sequence"
+    output_dir = Path(output_dir)
+    grid_shape = (len(row_values), len(col_values))
+    is_constant_drift = isinstance(pairs[1][1], (int, float)) and pairs[1][1] != 0
+    comparison_label = "Constant drift" if is_constant_drift else "Comparison"
+    conditions = [(label, prior, drift)
+                  for label, (prior, drift) in zip(("Baseline", comparison_label), pairs)]
+    curves = np.full((len(conditions), *grid_shape, reach_steps), np.nan)
+
+    for condition_idx, (label, prior, drift) in enumerate(conditions):
+        for i, j in np.ndindex(grid_shape):
+            params = {**settings, row_param: row_values[i], col_param: col_values[j]}
+            (run,), _, _ = get_filenames(prs=prior, div=drift, **params)
+            data_path = data_dir / run
+            if not any(path.is_file() for path in (
+                Path(f"{data_path}.npz"),
+                Path(f"{data_path}_all.npz"),
+                cache_dir / f"{run}_RTs_seq_all.csv",
+                cache_dir / f"{run}_RTs_seq_c.csv",
+            )):
+                print(f"Missing {label}: {row_label}={row_values[i]}, {col_label}={col_values[j]} ({run})")
+                continue
+            sequence = utilities.run_rts_over_time(
+                run, folder=data_folder, alpha_lr=parse_alpha_lr(run),
+                threshold=model_core.threshold, t_to_run=reach_steps,
+            )
+            if sequence.shape[0] < reach_steps:
+                raise ValueError(f"{run}: expected {reach_steps} stimulation steps")
+            curves[condition_idx, i, j] = sequence[:reach_steps, 0]
+
+    if not np.isfinite(curves).any():
+        raise FileNotFoundError(f"No matching {study} aCCE runs in {data_dir}")
+
+    baseline, constant_drift = curves
+    difference = baseline - constant_drift
+    panels = [baseline, constant_drift, difference]
+    titles = [f"{label} (prior SD {prior}, drift {drift})" for label, prior, drift in conditions]
+    titles.append(f"Baseline minus {comparison_label.lower()}")
+    aCCE_min, aCCE_max = np.nanmin(curves), np.nanmax(curves)
+    aCCE_cmap = "viridis"
+    aCCE_limits = (0, max(aCCE_max, 1e-9))
+    if aCCE_min < 0:
+        aCCE_cmap = "RdBu_r"
+        bounds = max(abs(aCCE_min), abs(aCCE_max))
+        aCCE_limits = (-bounds, bounds)
+    diff_bound = max(np.max(np.abs(difference[np.isfinite(difference)]), initial=0), 1e-9)
+    palettes = [copy(plt.get_cmap(name)) for name in (aCCE_cmap, "RdBu_r")]
+    palettes[0].set_bad("#e2e2e2")
+    palettes[1].set_bad("#e2e2e2")
+    limits = [aCCE_limits, (-diff_bound, diff_bound)]
+
+    summary, summary_axes = plt.subplots(3, 3, figsize=(13, 10), constrained_layout=True)
+    timeline, time_axes = plt.subplots(1, 3, figsize=(14, 6.5), sharey=True, constrained_layout=True)
+    time_labels = [f"{r:g} / {c:g}" for r, c in product(row_values, col_values)]
+    summary_images = []
+    time_images = []
+    figures = [(summary, "summary"), (timeline, "over_time")]
+    grid_names = ["baseline", "constant_drift" if is_constant_drift else "comparison", "difference"]
+    for row, (panel, title) in enumerate(zip(panels, titles)):
+        scale = int(row == 2)
+        colors = dict(cmap=palettes[scale], vmin=limits[scale][0], vmax=limits[scale][1])
+        color_label = "aCCE difference (steps)" if row == 2 else "aCCE (steps)"
+        time_grid = plot_timecourse_grid(panel, rows, columns, color_label, colors)
+        figures.append((time_grid, f"over_time_grid_{grid_names[row]}"))
+        step_50 = panel[:, :, 50] if reach_steps > 50 else np.full(grid_shape, np.nan)
+        metrics = [(panel.mean(axis=-1), f"Reach mean (steps 0–{reach_steps - 1})"),
+                   (panel[:, :, 0], "Stimulation at step 0"),
+                   (step_50, "Stimulation at step 50")]
+        for ax, (values, metric) in zip(summary_axes[row], metrics):
+            im = ax.imshow(values, origin="lower", aspect="auto", interpolation="nearest", **colors)
+            ax.set_title(f"{title}\n{metric}", fontsize=10)
+            ax.set_xticks(range(len(col_values)), labels=[f"{v:g}" for v in col_values])
+            ax.set_yticks(range(len(row_values)), labels=[f"{v:g}" for v in row_values])
+            ax.set(xlabel=col_axis_label, ylabel=row_axis_label)
+            for (i, j), value in np.ndenumerate(values):
+                color = "black"
+                label = "n/a"
+                if np.isfinite(value):
+                    rgb = im.cmap(im.norm(value))[:3]
+                    color = "black" if np.dot(rgb, (0.2126, 0.7152, 0.0722)) > 0.53 else "white"
+                    label = f"{value:.2f}"
+                ax.text(j, i, label, ha="center", va="center", color=color, fontsize=9)
+        summary_images.append(im)
+
+        ax = time_axes[row]
+        time_curves = panel.reshape(-1, reach_steps)
+        time_images.append(ax.imshow(time_curves, aspect="auto", interpolation="nearest", **colors))
+        ax.set(title=title, xlabel="Stimulation step")
+        for group_edge in range(len(col_values), len(time_labels), len(col_values)):
+            ax.axhline(group_edge - 0.5, color="#344054", lw=0.6)
+        for line_idx in np.flatnonzero(~np.isfinite(time_curves).any(axis=1)):
+            ax.text((reach_steps - 1) / 2, line_idx, "n/a", ha="center", va="center", fontsize=9)
+
+    time_axes[0].set_yticks(range(len(time_labels)), labels=time_labels)
+    time_axes[0].set_ylabel(f"{row_axis_label} / {col_axis_label}")
+    summary.colorbar(summary_images[0], ax=summary_axes[:2].ravel(), label="aCCE (steps)", shrink=0.8)
+    summary.colorbar(summary_images[2], ax=summary_axes[2].ravel(), label="aCCE difference (steps)")
+    timeline.colorbar(time_images[0], ax=time_axes[:2], label="aCCE (steps)", orientation="horizontal")
+    timeline.colorbar(time_images[2], ax=time_axes[2], label="aCCE difference (steps)", orientation="horizontal")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for fig, suffix in figures:
+        path = output_dir / f"{stem}_{suffix}.png"
+        fig.savefig(path, dpi=220)
+        print(f"Saved {path}")
+    if show:
+        plt.show()
+    for fig, _ in figures:
+        plt.close(fig)
+
+
 def main():
     """Run the configured grid and save summary/comparison outputs."""
     plt.rcParams.update({"font.size": font_size})
+    if plot_sensitivity_grid:
+        plot_sensitivity_heatmaps(folder, Path(img_folder) / "Plots", show=show_sensitivity_plots)
+        return
 
     testfolders, which_params, which_params_values, current_param_dicts = build_filenames()
     ensure_plot_dirs(testfolders)
 
-    param_combinations = list(product(*which_params_values)) if which_params else [()]
+    param_combinations = [tuple(params[name] for name in which_params) for params in current_param_dicts]
     summary_rows = []
     res_files_used = []
     overall_rts = None
@@ -590,6 +870,9 @@ def main():
 
         if plot_sequence:
             save_sequence_plot(testfolder, RTs_seq, t_stim_to_run, idx, compressed)
+        if plot_rt_sequence:
+            save_rt_sequence_plot(testfolder, RTs_seq, t_stim_to_run, compressed,
+                                  as_latency=rt_sequence_as_latency)
 
         summary_rows.append(summarize_sequence(testfolder, RTs_seq, current_params, which_params))
         last_params = current_params

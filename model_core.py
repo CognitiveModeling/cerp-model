@@ -128,7 +128,8 @@ def get_orientation_combined(t, x, current_grasp_orient=None, k=0.1, start_orien
 
 def softmax_vals(x, b):
     # softmax function with normalization trick and base b, for 1D vectors
-    e_x = np.exp(b *x - np.max(x))
+    logits = b * np.asarray(x)
+    e_x = np.exp(logits - np.max(logits))
     return e_x/e_x.sum()
 
 # model updating
@@ -319,6 +320,13 @@ def run_trials(l_r, noise, num_trials=1, bins=10, b_entropies=1.0,
     s_priors = noise
     # For Ablations and modifications
     parts = _mod_parts(mod)
+    # thr_Inf removes motor uncertainty from resource allocation.
+    motor_uncertainty_threshold = None
+    if "thr" in parts:
+        threshold_index = parts.index("thr") + 1
+        if parts[threshold_index] == "simple":
+            threshold_index += 1
+        motor_uncertainty_threshold = float(parts[threshold_index])
 
     goal_dens_upright, goal_dens_down = get_up_down_priors(s_priors, bins)
     init_goals, dist_goals = get_init_and_goal_priors_with_traj(s_priors, bins)
@@ -576,15 +584,6 @@ def run_trials(l_r, noise, num_trials=1, bins=10, b_entropies=1.0,
             prior_div_dens = _binned_peaked_density(prior_div_m, prior_s_div, bins)
             traj_div_dens = prior_div_dens
 
-        if mod and ("thr_simple" in mod or "_thr_" in mod):
-            # Using a threshold for motor uncertainty in focus allocation
-            # (Ablation: 'thr_Inf' -> not included in calculation)
-            if "thr_simple" in mod:
-                thr_part = [parts[i] for i in range(2,len(parts)) if "thr" in parts[i-2]][0]
-            else:
-                thr_part = [parts[i] for i in range(1,len(parts)) if "thr" in parts[i-1]][0]
-            thr = float(thr_part)
-
         # Go through the trial, each timestep
         for t in range(timesteps):
 
@@ -780,6 +779,9 @@ def run_trials(l_r, noise, num_trials=1, bins=10, b_entropies=1.0,
                 sampling_forward_noise = np.array(sfn)
             # use the variance of the drift estimation density as forward model noise for the third dimension
             sampling_forward_noise[-1] = stdev_from_density(traj_div_dens)
+            # Ablation: using fixed sd for all dimensions
+            if mod and "sfnall" in mod:
+                sampling_forward_noise[-1] = sampling_forward_noise[0]
             # now, turn this into a density as well
             obs_fwd_dens = np.zeros((len(proj_obs), bins))
             for j in range(len(proj_obs)):
@@ -831,9 +833,9 @@ def run_trials(l_r, noise, num_trials=1, bins=10, b_entropies=1.0,
                         if l == 1 and k == current_event:
                             u_div_fwd_val = stats.entropy(traj_div_dens)
                             # with a threshold (only add to the event entropy if it's above the threshold)
-                            if mod and ("thr_simple" in mod or "_thr_" in mod):
-                                if u_div_fwd_val < thr:
-                                    u_div_fwd_val = 0
+                            if (motor_uncertainty_threshold is not None
+                                    and u_div_fwd_val < motor_uncertainty_threshold):
+                                u_div_fwd_val = 0
                             entropy_current += u_div_fwd_val
 
                     # compare entropies -> minimize anticipated uncertainty
@@ -841,6 +843,11 @@ def run_trials(l_r, noise, num_trials=1, bins=10, b_entropies=1.0,
                         [p_this, p_next] = softmax_vals(np.array([entropy_current, entropy_next]), b=b_entropies)
                     else:
                         p_this, p_next = np.array([entropy_current, entropy_next]) / np.sum(np.array([entropy_current, entropy_next]))
+
+                    # Ablation: distribute resource budget half to current and half to next upcoming component always
+                    if mod and "ant_half" in mod:
+                        p_this = 0.5
+                        p_next = 0.5
 
                     # direct distribution of the 'resource budget'
                     r_add = r * p_this
@@ -968,7 +975,7 @@ def run_trials(l_r, noise, num_trials=1, bins=10, b_entropies=1.0,
                 traj_div_dens_all[t,:] = traj_div_dens
 
             # At the end of the trial, get (a) plot(s)
-            if t == timesteps - 1 and trial_idx in idxes_plot:
+            if t == timesteps - 1 and idxes_plot and trial_idx in idxes_plot:
                 from plotting import events_over_trial_plot_all, plot_single_density
                 events_over_trial_plot_all(all_plot_data, save=figures_folder, id=trial_idx, font_size=6)
                 plot_single_density(traj_div_dens_all, save=figures_folder, id=trial_idx,

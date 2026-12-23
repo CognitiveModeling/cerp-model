@@ -27,11 +27,11 @@ mod = "sampling"
 if mod is not None:
     test += mod + "_"
 
-extra_trial_plots = True # plots with the mean of the trial datasets for each configuration
+extra_trial_plots = False# True # plots with the mean of the trial datasets for each configuration
 idxes_plot = [0,4] if extra_trial_plots else None
 
 # potentially save all data instead of (in addition to) just means
-save_uncompressed = False
+save_uncompressed = True # False
 
 dlr = [0.03] # drift learning rate
 prs = [0.01, 0.1] # drift estimation prior standard deviation
@@ -40,7 +40,7 @@ bins = 100 # number of bins for the binned distributions
 l_r = [0.01] # learning rate
 noise_base = [0.005] # noise (on observation, all hand dimensions)
 
-b = [3] # softmax base parameter (for entropies in determining the focus weights)
+b = [3] # softmax gain parameter (for entropies in determining the focus weights)
 decay_par = 0.1 # decay parameter (for all distributions)
 
 len_reps = 100#1  # number of trials to run (for each configuration)
@@ -132,7 +132,7 @@ for combo_idx, combo in enumerate(param_combinations):
                                         len_reps_curr, timesteps_transport)
 
     # Create folders
-    figures_folder = folder + test_curr + "/"
+    figures_folder = os.path.join(folder, test_curr, "")
     os.makedirs(figures_folder, exist_ok=True)
 
     print("figures_folder: ", figures_folder)
@@ -162,16 +162,17 @@ for combo_idx, combo in enumerate(param_combinations):
 
     # Save the results
     save_data_folder = "Exp-Data/" #"Experiments-Data/"
+    os.makedirs(save_data_folder, exist_ok=True)
     # Uncompressed data, if this is required
     if trial_datasets.shape[0] > 8 and save_uncompressed:
-        filename_data_1 = save_data_folder + test_curr + "_all.npz"
+        filename_data_1 = os.path.join(save_data_folder, test_curr + "_all.npz")
         np.savez(filename_data_1, rt_data=RTs, res_data=trial_datasets, entropies=entropies_all)
     # first condense the data, if necessary
     if trial_datasets.shape[0] > 8:
             trial_datasets = utilities.get_means_datasets(trial_datasets)
     if entropies_all.shape[0] > 8:
             entropies_all = utilities.get_means_entropies(entropies_all)
-    filename_data = save_data_folder + test_curr + ".npz"
+    filename_data = os.path.join(save_data_folder, test_curr + ".npz")
     np.savez(filename_data, rt_data=RTs, res_data=trial_datasets, entropies=entropies_all)
     if extra_trial_plots:
         from plotting import plot_focus_twos
@@ -197,7 +198,8 @@ for combo_idx, combo in enumerate(param_combinations):
                 + ", " + str(np.mean(RTs[:,0][congr_upsidedown])) + "\n")
         f.write("Mean RTs for incongruent upright and upside-down trials: " + str(np.mean(RTs[:,0][incongr_upright])) \
                 + ", " + str(np.mean(RTs[:,0][incongr_upsidedown])) + "\n")
-        f.write("Overall mean RT difference for congruent and incongruent trials (acce?): " + str(np.mean(RTs[:,0][is_congr]) - np.mean(RTs[:,0][~is_congr])) + "\n")
+        acce = np.mean(RTs[:, 0][~is_congr]) - np.mean(RTs[:, 0][is_congr])
+        f.write(f"Overall aCCE (mean incongruent RT minus mean congruent RT): {acce}\n")
 
     # plot for these RT data, for congruent and incongruent with upright and upside-down bottle orientation
     mean_rt_congruent = np.mean(RTs[:,0][is_congr])

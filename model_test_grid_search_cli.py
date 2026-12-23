@@ -81,7 +81,7 @@ def parse_args():
         default=[],
         help="Additional mod option to insert between stub and allocation. Can be repeated.",
     )
-    parser.add_argument("--mod", default=None, help="Full mod override. If set, --allocation is ignored.")
+    parser.add_argument("--mod", default=None, help="Override all switches that build the mod string.")
     parser.add_argument("--no-fwd", action="store_true", help="Add no_fwd to the generated mod string.")
     parser.add_argument(
         "--no-motor-uncertainty-planning",
@@ -190,7 +190,8 @@ def _save_rt_summary(figures_folder, RTs):
                 + ", " + str(np.mean(RTs[:, 0][congr_upsidedown])) + "\n")
         f.write("Mean RTs for incongruent upright and upside-down trials: " + str(np.mean(RTs[:, 0][incongr_upright])) \
                 + ", " + str(np.mean(RTs[:, 0][incongr_upsidedown])) + "\n")
-        f.write("Overall mean RT difference for congruent and incongruent trials (acce?): " + str(np.mean(RTs[:, 0][is_congr]) - np.mean(RTs[:, 0][~is_congr])) + "\n")
+        acce = np.mean(RTs[:, 0][~is_congr]) - np.mean(RTs[:, 0][is_congr])
+        f.write(f"Overall aCCE (mean incongruent RT minus mean congruent RT): {acce}\n")
 
     mean_rt_congruent = np.mean(RTs[:, 0][is_congr])
     mean_rt_incongruent = np.mean(RTs[:, 0][~is_congr])
@@ -265,7 +266,7 @@ def run_grid_search(args):
             args.timesteps_transport,
         )
 
-        figures_folder = args.folder + test_curr + "/"
+        figures_folder = os.path.join(args.folder, test_curr, "")
         os.makedirs(figures_folder, exist_ok=True)
         os.makedirs(args.data_folder, exist_ok=True)
         print("figures_folder: ", figures_folder)
@@ -293,12 +294,14 @@ def run_grid_search(args):
         )
 
         if trial_datasets.shape[0] > 8 and args.save_uncompressed:
-            np.savez(args.data_folder + test_curr + "_all.npz", rt_data=RTs, res_data=trial_datasets, entropies=entropies_all)
+            path = os.path.join(args.data_folder, test_curr + "_all.npz")
+            np.savez(path, rt_data=RTs, res_data=trial_datasets, entropies=entropies_all)
         if trial_datasets.shape[0] > 8:
             trial_datasets = utilities.get_means_datasets(trial_datasets)
         if entropies_all.shape[0] > 8:
             entropies_all = utilities.get_means_entropies(entropies_all)
-        np.savez(args.data_folder + test_curr + ".npz", rt_data=RTs, res_data=trial_datasets, entropies=entropies_all)
+        path = os.path.join(args.data_folder, test_curr + ".npz")
+        np.savez(path, rt_data=RTs, res_data=trial_datasets, entropies=entropies_all)
 
         if args.extra_trial_plots:
             from plotting import plot_focus_twos

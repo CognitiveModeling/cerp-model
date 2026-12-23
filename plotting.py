@@ -7,6 +7,8 @@ import math
 import utilities
 import model_core
 from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.lines import Line2D
+from matplotlib.ticker import MaxNLocator
 
 # some constants and indices
 congr_upright_indices = [0, 3]
@@ -915,188 +917,99 @@ def plot_multiple_conditions_focus(datasets,which_params, which_params_values, m
     return fig
 
 
-def plot_multiple_conditions_focus_subfigures(datasets, which_params, which_params_values, mod_name=None, figsize=None):
-    """Plot focus comparisons for a two-parameter grid using subfigures."""
-    # Normalize inputs
-    if which_params is None:
-        which_params = []
-    if which_params_values is None:
-        which_params_values = []
+def plot_multiple_conditions_focus_subfigures(
+        datasets, which_params, which_params_values, mod_name=None, figsize=None, *,
+        parameter_labels=None, parameter_value_labels=None, timesteps_transport=None,
+):
+    """Plot paired bottle orientations for a row-major parameter grid.
 
-    # determine grid shape
-    if len(which_params) >= 2:
-        param_row_name = which_params[0]
-        param_col_name = which_params[1]
-        row_vals = list(which_params_values[0])
-        col_vals = list(which_params_values[1])
-        rows = len(row_vals)
-        cols = len(col_vals)
-    elif len(which_params) == 1:
-        param_row_name = None
-        param_col_name = which_params[0]
-        row_vals = [None]
-        col_vals = list(which_params_values[0])
-        rows = 1
-        cols = len(col_vals)
-    else:
-        param_row_name = None
-        param_col_name = None
-        row_vals = [None]
-        cols = len(datasets)
-        col_vals = [None] * cols
-        rows = 1
+    parameter_labels maps parameter keys to display text, including mathtext.
+    parameter_value_labels maps each parameter key to its value-to-label mapping.
+    The keys and dataset order are unchanged by display labels.
+    """
+    datasets = list(datasets)
+    which_params = list(which_params) if which_params is not None else []
+    values = list(which_params_values) if which_params_values is not None else []
+    labels = {} if parameter_labels is None else parameter_labels
+    value_labels = {} if parameter_value_labels is None else parameter_value_labels
+    row_name = which_params[0] if len(which_params) >= 2 else None
+    col_name = which_params[1] if row_name is not None else (which_params[0] if which_params else None)
+    row_values = list(values[0]) if row_name is not None else [None]
+    col_values = list(values[1 if row_name is not None else 0]) if col_name is not None else [None] * len(datasets)
+    rows, cols = len(row_values), len(col_values)
+    if not rows or not cols:
+        raise ValueError("The focus grid needs at least one row and column")
+    datasets = (datasets + [None] * (rows * cols))[:rows * cols]
+    if timesteps_transport is None:
+        timesteps_transport = _timesteps_transport_default()
 
-    total_cells = rows * cols
-    datasets_list = list(datasets)
-    if len(datasets_list) < total_cells:
-        datasets_list = datasets_list + [None] * (total_cells - len(datasets_list))
-    else:
-        datasets_list = datasets_list[:total_cells]
-
-    # figure size heuristic
     if figsize is None:
-        fig_w = int(max(12, cols * 5.5))
-        fig_h = int(max(4, rows * 3.5))
-    else:
-        fig_w, fig_h = figsize
+        figsize = (max(8, cols * 5 + 1), max(4, rows * 2.45 + 1.40))
+    fig = plt.figure(figsize=figsize)
+    width, height = fig.get_size_inches()
+    grid = fig.add_gridspec(
+        rows, cols, left=(1.36 if row_name is not None else 0.55) / width,
+        right=1 - 0.2 / width, bottom=0.78 / height,
+        top=1 - (0.73 if col_name is not None else 0.38) / height,
+        hspace=0.16, wspace=0.14,
+    )
+    bounds = grid[:, :].get_position(fig)
+    if col_name is not None:
+        fig.text((bounds.x0 + bounds.x1) / 2, bounds.y1 + 0.55 / height,
+                 labels.get(col_name, col_name), ha="center", va="center", fontsize="large")
+        for col, value in enumerate(col_values):
+            cell = grid[0, col].get_position(fig)
+            fig.text((cell.x0 + cell.x1) / 2, bounds.y1 + 0.31 / height,
+                     value_labels.get(col_name, {}).get(value, str(value)), ha="center", va="center")
+    if row_name is not None:
+        row_label_x = bounds.x0 - 0.46 / width
+        fig.text(row_label_x, bounds.y1 + 0.31 / height, labels.get(row_name, row_name),
+                 ha="right", va="center", fontweight="semibold")
+        for row, value in enumerate(row_values):
+            cell = grid[row, 0].get_position(fig)
+            fig.text(row_label_x, (cell.y0 + cell.y1) / 2,
+                     value_labels.get(row_name, {}).get(value, str(value)), ha="right", va="center")
 
-    # create a gridspec with a top row and left column reserved for labels
-    # layout: (rows+1) x (cols+1) grid; [0,0] unused, [0,1:] column labels, [1:,0] row labels, [1:,1:] plots
-    # reduce the size reserved for labels (top/left) and tighten spacing
-    fig = plt.figure(figsize=(fig_w, fig_h))
-    outer_gs = fig.add_gridspec(rows + 1, cols + 1,
-                                width_ratios=[0.08] + [1.0]*cols,
-                                height_ratios=[0.02] + [1.0]*rows,
-                                hspace=0.08, wspace=0.10)
+    orientations = (
+        ("Upright", congr_upright_indices + incongr_upright_indices),
+        ("Upside down", congr_updown_indices + incongr_updown_indices),
+    )
+    events = (
+        (1, "Reach", "tab:blue"), (2, "Grasp", "tab:orange"),
+        (3, "Transport", "tab:green"), (4, "Put-down", "tab:red"), (0, "Idle", "lightblue"),
+    )
+    for index, cell_data in enumerate(datasets):
+        row, col = divmod(index, cols)
+        pair = grid[row, col].subgridspec(1, 2, wspace=0.08)
+        trials = np.asarray(cell_data) if cell_data is not None else None
+        for side, (orientation, indices) in enumerate(orientations):
+            ax = fig.add_subplot(pair[0, side])
+            ax.spines["right" if side == 0 else "left"].set_visible(False)
+            if row == 0:
+                ax.set_title(orientation, fontsize="small")
+            selected = [i for i in indices if trials is not None and i < len(trials)]
+            if not selected:
+                ax.text(0.5, 0.5, "No data", transform=ax.transAxes, ha="center", va="center", color="0.45")
+                ax.set_xticks([])
+                ax.set_yticks([])
+                continue
 
-    upright_indices = congr_upright_indices + incongr_upright_indices
-    updown_indices = congr_updown_indices + incongr_updown_indices
-    colmap = {1: 'tab:blue', 2: 'tab:orange', 3: 'tab:green', 4: 'tab:red', 0: 'lightblue'}
+            data = trials[selected].mean(axis=0)
+            reach = int(data[0, 5])
+            end = min(len(data), reach + timesteps_transport)
+            for event, _, color in events:
+                ax.plot(data[:end, 19 + event], color=color, alpha=0.9)
+            ax.axvline(reach, color="grey", alpha=0.5)
+            ax.set(xlim=(0, end), ylim=(0, 1.02), yticks=[0, 0.5, 1])
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=4, integer=True, prune="upper" if side == 0 else None))
+            show_y_ticks = col == 0 and side == 0
+            ax.tick_params(axis="y", left=show_y_ticks, labelleft=show_y_ticks, right=False)
+            ax.tick_params(axis="x", bottom=row == rows - 1, labelbottom=row == rows - 1)
 
-    legend_drawn = False
-
-    # Top: parameter name (center) and per-column values
-    if param_col_name is not None:
-        ax_colname = fig.add_subplot(outer_gs[0, 1:])
-        ax_colname.axis('off')
-        # place the parameter name a bit lower so it's closer to the column values and plots
-        ax_colname.text(0.5, 0.95, str(param_col_name), ha='center', va='bottom', fontsize=12, weight='bold')
-        for c, col_val in enumerate(col_vals):
-            # Make a small axis for each column value for reliable placement
-            ax_c = fig.add_subplot(outer_gs[0, c + 1])
-            ax_c.axis('off')
-            # raise the value text so it sits closer to the plots
-            ax_c.text(0.5, 0.5, str(col_val), ha='center', va='center', fontsize=10)
-    else:
-        # consume top row but leave it empty
-        for c in range(cols):
-            ax_c = fig.add_subplot(outer_gs[0, c + 1])
-            ax_c.axis('off')
-
-    # Left: parameter name (vertical) and per-row values
-    if param_row_name is not None:
-        ax_rowname = fig.add_subplot(outer_gs[1:, 0])
-        ax_rowname.axis('off')
-        # place the row parameter name slightly to the right so it visually aligns with row values
-        ax_rowname.text(0.5, 0.5, str(param_row_name), ha='center', va='center', rotation='vertical', fontsize=12, weight='bold')
-        for r, row_val in enumerate(row_vals):
-            ax_r = fig.add_subplot(outer_gs[r + 1, 0])
-            ax_r.axis('off')
-            # shift row values a bit toward the plots for tighter grouping
-            ax_r.text(0.3, 0.7, str(row_val), ha='center', va='center', rotation='vertical', fontsize=10)
-    else:
-        for r in range(rows):
-            ax_r = fig.add_subplot(outer_gs[r + 1, 0])
-            ax_r.axis('off')
-
-    # Inner grid: the plots
-    for r in range(rows):
-        for c in range(cols):
-            cell_gs = outer_gs[r + 1, c + 1].subgridspec(1, 2, wspace=0.05)
-            left_ax = fig.add_subplot(cell_gs[0, 0])
-            right_ax = fig.add_subplot(cell_gs[0, 1], sharey=left_ax)
-
-            idx = r * cols + c
-            cell_data = datasets_list[idx]
-
-            if cell_data is None:
-                left_ax.text(0.5, 0.5, 'no data', ha='center', va='center', color='red')
-                right_ax.axis('off')
-            else:
-                td = np.asarray(cell_data)
-                u_idxs = [i for i in upright_indices if i < td.shape[0]]
-                d_idxs = [i for i in updown_indices if i < td.shape[0]]
-                upright_data = utilities.get_means_further_trials(td[u_idxs]) if len(u_idxs) > 0 else None
-                updown_data = utilities.get_means_further_trials(td[d_idxs]) if len(d_idxs) > 0 else None
-
-                def _plot_focus(ax_plot, data_plot):
-                    if data_plot is None:
-                        ax_plot.text(0.5, 0.5, 'no data', ha='center', va='center', color='gray')
-                        ax_plot.set_xticks([])
-                        return
-                    treach = int(data_plot[0, 5])
-                    F = data_plot[:(treach + _timesteps_transport_default()), 19:24]
-                    x = np.arange(F.shape[0])
-                    ax_plot.plot(x, F[:, 1], color=colmap[1], alpha=0.9)
-                    ax_plot.plot(x, F[:, 2], color=colmap[2], alpha=0.9)
-                    ax_plot.plot(x, F[:, 3], color=colmap[3], alpha=0.9)
-                    ax_plot.plot(x, F[:, 4], color=colmap[4], alpha=0.9)
-                    ax_plot.plot(x, F[:, 0], color=colmap[0], alpha=0.9)
-                    ax_plot.axvline(treach, color='grey', alpha=0.5)
-                    ax_plot.set_xlim(0, treach + _timesteps_transport_default())
-
-                _plot_focus(left_ax, upright_data)
-                _plot_focus(right_ax, updown_data)
-
-                if (not legend_drawn) and (upright_data is not None or updown_data is not None):
-                    proxy_lines = []
-                    labels = ['F[1] (reach)', 'F[2] (grasp)', 'F[3] (transp.)', 'F[4] (put-d.)', 'F[0] (idle)']
-                    colors = [colmap[1], colmap[2], colmap[3], colmap[4], colmap[0]]
-                    for color, lab in zip(colors, labels):
-                        line, = left_ax.plot([], [], color=color, label=lab)
-                        proxy_lines.append(line)
-                    left_ax.legend(handles=proxy_lines, loc='upper right', fontsize='small')
-                    legend_drawn = True
-
-            # hide inner spines and ticks on shared boundary
-            try:
-                left_ax.spines['right'].set_visible(False)
-            except Exception:
-                pass
-            try:
-                right_ax.spines['left'].set_visible(False)
-            except Exception:
-                pass
-            try:
-                left_ax.yaxis.set_ticks_position('left')
-                left_ax.tick_params(axis='y', which='both', right=False)
-            except Exception:
-                pass
-            try:
-                right_ax.yaxis.set_ticks_position('right')
-                right_ax.tick_params(axis='y', which='both', left=False)
-            except Exception:
-                pass
-
-            # tick control: only leftmost column shows y ticks; only bottom row shows x ticks
-            if c == 0:
-                left_ax.set_ylabel('Focus value')
-            else:
-                left_ax.set_yticklabels([])
-                left_ax.set_yticks([])
-                right_ax.set_yticklabels([])
-                right_ax.set_yticks([])
-
-            if r == rows - 1:
-                right_ax.set_xlabel('Timestep')
-            else:
-                left_ax.set_xticklabels([])
-                left_ax.set_xticks([])
-                right_ax.set_xticklabels([])
-                right_ax.set_xticks([])
-
-    # small final layout adjustment
-    fig.subplots_adjust(top=0.96, left=0.03, right=0.98, bottom=0.03)
+    fig.text((bounds.x0 + bounds.x1) / 2, 0.35 / height, "Timestep", ha="center", va="center")
+    handles = [Line2D([], [], color=color, label=label) for _, label, color in events]
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=((bounds.x0 + bounds.x1) / 2, 0),
+               ncol=len(events), frameon=False, fontsize="small")
     return fig
 
 

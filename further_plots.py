@@ -636,8 +636,8 @@ def plot_priors_separate(s_priors, bins=10, kind='bar', colors=None, dim_labels=
 
 
 def load_dataset(filename=None, test_base=None,
-                 e_tr=None, res=None, decay_par=None, b=None, epb=None,
-                 bins=None, l_r=None, no_transition_probs=None,
+                 res=None, decay_par=None, b=None,
+                 bins=None, l_r=None,
                  noise=None, div=None,
                  timesteps_reach_shorter=None, timesteps_reach_longer=None, timesteps_transport=None,
                  timestep_bottle_appearance=None, timestep_stim=None, reps=None,
@@ -688,8 +688,8 @@ def load_uncompressed_res_data(filename, file_path_data="Exp-Data", res_data=Non
     return data["res_data"], filename_all
 
 def load_multiple_datasets(filenames=None, test_base=None,
-                           res=None, decay_par=None, b=None, epb=None,
-                           bins=None, l_r=None, no_transition_probs=None,
+                           res=None, decay_par=None, b=None,
+                           bins=None, l_r=None,
                            noise=None,
                            timesteps_reach_shorter=None, timesteps_reach_longer= None,
                            timesteps_transport=None,
@@ -732,7 +732,7 @@ def load_multiple_datasets(filenames=None, test_base=None,
     else:
         # If there are no lists, just load the dataset with the provided parameters
         data, fn = load_dataset(test_base=test_base, res=res, decay_par=decay_par, b=b,
-                                      bins=bins, l_r=l_r, no_transition_probs=no_transition_probs, noise=noise,
+                                      bins=bins, l_r=l_r, noise=noise,
                                       timestep_bottle_appearance=timestep_bottle_appearance,
                                       timesteps_transport=timesteps_transport,
                                       timestep_stim=timestep_stim, reps=reps,
@@ -745,8 +745,8 @@ def load_multiple_datasets(filenames=None, test_base=None,
     print(len(datasets), "datasets loaded.")
     return datasets, filenames
 
-def get_filenames(test_base=None, e_tr=None, res=None, decay_par=None, b=None, epb=None,
-                    bins=None, l_r=None, no_transition_probs=None,
+def get_filenames(test_base=None, res=None, decay_par=None, b=None,
+                    bins=None, l_r=None,
                     noise=None,
                     timesteps_reach_shorter=100, timesteps_reach_longer=120, timesteps_transport=100,
                     timestep_bottle_appearance=None, timestep_stim=None, reps=100,
@@ -756,12 +756,12 @@ def get_filenames(test_base=None, e_tr=None, res=None, decay_par=None, b=None, e
                 or bins is None or l_r is None or noise is None:
         raise ValueError("All parameters must be provided to construct the filename.")
     # get various combinations, if at least one of the parameters is a list
-    param_lists = [e_tr, res, decay_par, b, bins, l_r, noise, mod, div, sfn, dlr, prs]
+    param_lists = [res, decay_par, b, bins, l_r, noise, mod, div, sfn, dlr, prs]
     if any(isinstance(param, list) for param in param_lists):
         # create a list of all parameters with lists
-        param_names = ['e_tr', 'res', 'decay_par', 'b', 'bins', 'l_r', 'noise',
+        param_names = ['res', 'decay_par', 'b', 'bins', 'l_r', 'noise',
                        'mod', 'div', 'sfn', 'dlr', 'prs']
-        param_values = [e_tr, res, decay_par, b, bins, l_r, noise, mod, div, sfn, dlr, prs]
+        param_values = [res, decay_par, b, bins, l_r, noise, mod, div, sfn, dlr, prs]
 
         # create all combinations of the parameters
         param_combinations = product(*[p if isinstance(p, list) else [p] for p in param_values])
@@ -821,7 +821,6 @@ if __name__ == "__main__":
     decay_par =  0.1
 
     b = 3
-    no_transition_probs =  0.95
     noise = 0.005
 
     timesteps_reach_shorter = 100
@@ -845,6 +844,11 @@ if __name__ == "__main__":
     test_base = "basic_"
 
     multiple_plot = True
+    multiple_plot_parameter_labels = {
+        "div": "Drift",
+        "prs": r"$\sigma^{p}_{d}$",
+    }
+    multiple_plot_value_labels = {"div": {0: "None", 0.1: "Constant", "v0.1_2": "Variable"}}
 
     font_size = 10
     plt.rcParams.update({'font.size': font_size})
@@ -868,7 +872,7 @@ if __name__ == "__main__":
             print("Loaded datasets from filenames:\n", file1, "\n", file2)
         else:
             datasets, fn = load_multiple_datasets(test_base=test_base, res=res, decay_par=decay_par, b=b,
-                                      bins=bins, l_r=l_r, no_transition_probs=no_transition_probs, noise=noise,
+                                      bins=bins, l_r=l_r, noise=noise,
                                       timestep_bottle_appearance=timestep_bottle_appearance,
                                       timestep_stim=timestep_stim,
                                       timesteps_reach_shorter=timesteps_reach_shorter,
@@ -917,7 +921,7 @@ if __name__ == "__main__":
 
         if not file1 or not file2:
             filenames, which_params, which_params_values = get_filenames(test_base=test_base, res=res, decay_par=decay_par, b=b,
-                                          bins=bins, l_r=l_r, no_transition_probs=no_transition_probs, noise=noise,
+                                          bins=bins, l_r=l_r, noise=noise,
                                           timestep_bottle_appearance=timestep_bottle_appearance,
                                           timestep_stim=timestep_stim, reps=reps,
                                           timesteps_reach_shorter=timesteps_reach_shorter,
@@ -945,9 +949,13 @@ if __name__ == "__main__":
 
         # New plots - several conditions, in a grid (2x2, for now, or at least 2D)
         if multiple_plot and len(which_params) == 2:
-            fig_m_c = plotting.plot_multiple_conditions_focus_subfigures(datasets=[data[1] for data in datasets],
-                                                    which_params=which_params, which_params_values=which_params_values,
-                                                    mod_name=mod)
+            fig_m_c = plotting.plot_multiple_conditions_focus_subfigures(
+                datasets=[data[1] for data in datasets],
+                which_params=which_params, which_params_values=which_params_values,
+                mod_name=mod, parameter_labels=multiple_plot_parameter_labels,
+                parameter_value_labels=multiple_plot_value_labels,
+                timesteps_transport=timesteps_transport,
+            )
             # save this in first and last file folder?
             f_name_m_cond = f"focus_comp_" + \
                         f"{which_params[0]}_{len(which_params_values[0])}_{which_params[1]}_{len(which_params_values[1])}"
